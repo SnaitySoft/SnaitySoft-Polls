@@ -293,10 +293,14 @@ fn overlay_html(port: u16) -> String {
     display: flex; align-items: center; justify-content: center; color: #fff;
     background: linear-gradient(160deg, #8b5cf6, #6d28d9);
   }}
+  /* Custom titles wrap (2 lines, 3 in slim) instead of being cut with "…"; the dashboard caps
+     them at 40 characters (MAX_TITLE_LENGTH), which fits in that space. */
   .rl-title {{
-    color: #fff; font-weight: 800; font-size: 17px; letter-spacing: 0.02em; text-transform: uppercase;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: #fff; font-weight: 800; font-size: 17px; line-height: 1.2; letter-spacing: 0.02em; text-transform: uppercase;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    white-space: normal; overflow-wrap: anywhere;
   }}
+  #roulette[data-layout="slim"] .rl-title {{ -webkit-line-clamp: 3; }}
   #roulette[data-layout="slim"] .rl-header {{ max-width: calc(100% + 24px); }}
   #roulette[data-layout="slim"] .rl-header-inner {{ gap: 7px; padding: 5px 22px 5px 6px; }}
   #roulette[data-layout="slim"] .rl-gift {{ width: 24px; height: 24px; }}

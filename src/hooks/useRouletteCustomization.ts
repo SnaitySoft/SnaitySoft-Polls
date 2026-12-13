@@ -31,7 +31,8 @@ interface StoredCustomization {
   chatTitle: string;
 }
 
-export const MAX_TITLE_LENGTH = 60;
+// Fits the header tab in two lines (three in slim) — see .title in RouletteList.module.css.
+export const MAX_TITLE_LENGTH = 40;
 const readTitle = (v: unknown) => (typeof v === "string" ? v.slice(0, MAX_TITLE_LENGTH) : "");
 
 const DEFAULTS: StoredCustomization = {

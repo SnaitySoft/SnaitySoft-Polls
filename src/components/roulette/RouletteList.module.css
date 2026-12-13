@@ -55,11 +55,17 @@
   font-size: 17px;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  white-space: nowrap;
+  line-height: 1.2;
+  /* Custom titles wrap (2 lines, 3 in slim) instead of being cut with "…". */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
+.root[data-layout="slim"] .title { -webkit-line-clamp: 3; }
 .root[data-layout="slim"] .header { max-width: calc(100% + 24px); }
 .root[data-layout="slim"] .headerInner { gap: 7px; padding: 5px 22px 5px 6px; }
 .root[data-layout="slim"] .gift { width: 24px; height: 24px; }

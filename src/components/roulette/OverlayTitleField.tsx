@@ -17,9 +17,12 @@ export function OverlayTitleField({
   const { t } = useTranslation();
   return (
     <div>
-      <label className="text-zinc-400 text-xs uppercase tracking-wide block mb-1">
-        {t("roulette.tituloOverlay")}
-      </label>
+      <div className="flex items-center justify-between mb-1">
+        <label className="text-zinc-400 text-xs uppercase tracking-wide">{t("roulette.tituloOverlay")}</label>
+        <span className="text-zinc-600 text-xs tabular-nums">
+          {value.length}/{MAX_TITLE_LENGTH}
+        </span>
+      </div>
       <input
         type="text"
         value={value}

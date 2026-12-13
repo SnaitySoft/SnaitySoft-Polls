@@ -10,6 +10,7 @@ import { useRouletteCustomization } from "@/hooks/useRouletteCustomization";
 import { LIST_SIZE_OPTIONS, LIST_LAYOUT_KEYS, listScaleFor } from "@/lib/roulette/engine";
 import { ChatKeywordRoulette } from "./ChatKeywordRoulette";
 import { GameListRoulette } from "./GameListRoulette";
+import { GiveawayHistory } from "./GiveawayHistory";
 
 type Mode = "chat" | "lista";
 
@@ -229,6 +230,8 @@ export function RouletteView() {
           onCustomTitleChange={setListTitle}
         />
       </div>
+
+      <GiveawayHistory />
     </div>
   );
 }

@@ -8,6 +8,8 @@ import { Toggle } from "@/components/ui/Toggle";
 import { RouletteList } from "./RouletteList";
 import { PlatformIcons } from "./PlatformIcons";
 import { OverlayTitleField } from "./OverlayTitleField";
+import { SavedPresets } from "./SavedPresets";
+import { GiveawayPreset, GiveawayParticipant } from "@/lib/roulette/saved";
 import {
   addChatEntry,
   applyChatWeights,
@@ -240,7 +242,44 @@ export function ChatKeywordRoulette({
     // Announced at the reveal, not when the winner is picked, so chat doesn't spoil the draw.
     if (picked) {
       announceInChat(t("announce.sorteioVencedor", { winner: picked.label, n: spinEntries.length }));
+      const toParticipant = (e: RouletteEntry): GiveawayParticipant => ({
+        label: e.label,
+        weight: e.weight,
+        platforms: e.platforms,
+        subscriber: e.subscriber,
+      });
+      usePollStore.getState().addGiveawayRecord({
+        mode: "chat",
+        title: overlayTitle,
+        keyword: trimmedKeyword,
+        timestamp: wallClock(),
+        winner: toParticipant(picked),
+        participants: spinEntries.map(toParticipant),
+      });
     }
+  }
+
+  function savePreset(name: string) {
+    usePollStore.getState().saveGiveawayPreset({
+      mode: "chat",
+      name,
+      title: customTitle.trim(),
+      keyword: trimmedKeyword,
+      entryMinutes: clampEntryMinutes(Number(minutesText) || entryMinutes),
+      onePerPerson,
+      subscriberMultiplier,
+    });
+  }
+
+  function loadPreset(preset: GiveawayPreset) {
+    if (preset.mode !== "chat") return;
+    setKeyword(preset.keyword);
+    onCustomTitleChange(preset.title);
+    const minutes = clampEntryMinutes(preset.entryMinutes);
+    onEntryMinutesChange(minutes);
+    setMinutesText(String(minutes));
+    onOnePerPersonChange(preset.onePerPerson);
+    onSubscriberMultiplierChange(preset.subscriberMultiplier);
   }
 
   function cancelEntries() {
@@ -297,6 +336,13 @@ export function ChatKeywordRoulette({
       {phase === "idle" && (
         <>
           <p className="text-zinc-500 text-xs">{t("roulette.chat.comoFunciona")}</p>
+          <SavedPresets
+            mode="chat"
+            canSave={trimmedKeyword.length > 0}
+            suggestedName={customTitle.trim() || trimmedKeyword}
+            onSave={savePreset}
+            onLoad={loadPreset}
+          />
           <div>
             <label className="text-zinc-400 text-xs uppercase tracking-wide block mb-1">
               {t("roulette.chat.palavraChave")}

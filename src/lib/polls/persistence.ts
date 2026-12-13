@@ -1,5 +1,6 @@
 import { load, Store } from "@tauri-apps/plugin-store";
 import { PollTemplate, PollResult } from "@/lib/poll/types";
+import { GiveawayPreset, GiveawayRecord } from "@/lib/roulette/saved";
 
 const STORE_FILE = "polls-data.json";
 
@@ -10,9 +11,13 @@ async function getStore(): Promise<Store> {
   return _store;
 }
 
+// Giveaway presets/history live in the same file as poll templates/history — same load guard,
+// same "clear all data" reset.
 export interface PollsData {
   templates: PollTemplate[];
   history: PollResult[];
+  giveawayPresets: GiveawayPreset[];
+  giveawayHistory: GiveawayRecord[];
 }
 
 // Throws if the store can't be read. Callers must NOT fall back to saving defaults on failure:
@@ -23,9 +28,13 @@ export async function loadPollsData(): Promise<Partial<PollsData>> {
 
   const templates = await store.get<PollTemplate[]>("templates");
   const history = await store.get<PollResult[]>("history");
+  const giveawayPresets = await store.get<GiveawayPreset[]>("giveawayPresets");
+  const giveawayHistory = await store.get<GiveawayRecord[]>("giveawayHistory");
 
   if (templates) result.templates = templates;
   if (history) result.history = history;
+  if (giveawayPresets) result.giveawayPresets = giveawayPresets;
+  if (giveawayHistory) result.giveawayHistory = giveawayHistory;
 
   return result;
 }
@@ -34,5 +43,7 @@ export async function savePollsData(data: PollsData): Promise<void> {
   const store = await getStore();
   await store.set("templates", data.templates);
   await store.set("history", data.history);
+  await store.set("giveawayPresets", data.giveawayPresets);
+  await store.set("giveawayHistory", data.giveawayHistory);
   await store.save();
 }

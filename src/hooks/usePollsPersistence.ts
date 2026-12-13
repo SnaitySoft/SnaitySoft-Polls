@@ -8,7 +8,16 @@ import { useTranslation, translate } from "@/lib/i18n/useTranslation";
 
 export function usePollsPersistence() {
   const { t } = useTranslation();
-  const { templates, history, setPollsData, setPollsDataLoaded, settingsLoaded, pollsDataLoaded } = usePollStore();
+  const {
+    templates,
+    history,
+    giveawayPresets,
+    giveawayHistory,
+    setPollsData,
+    setPollsDataLoaded,
+    settingsLoaded,
+    pollsDataLoaded,
+  } = usePollStore();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveBlocked = useRef(false);
 
@@ -53,7 +62,7 @@ export function usePollsPersistence() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
     debounceRef.current = setTimeout(() => {
-      savePollsData({ templates, history }).catch(() => {
+      savePollsData({ templates, history, giveawayPresets, giveawayHistory }).catch(() => {
         useToastStore.getState().pushToast(t("toast.falhaSalvarPolls"), "error");
       });
     }, 800);
@@ -61,7 +70,7 @@ export function usePollsPersistence() {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [templates, history, pollsDataLoaded, t]);
+  }, [templates, history, giveawayPresets, giveawayHistory, pollsDataLoaded, t]);
 
   return { loaded: pollsDataLoaded };
 }

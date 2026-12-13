@@ -7,6 +7,9 @@ import { Toggle } from "@/components/ui/Toggle";
 import { announceInChat } from "@/lib/chat/announcer";
 import { RouletteList } from "./RouletteList";
 import { OverlayTitleField } from "./OverlayTitleField";
+import { SavedPresets } from "./SavedPresets";
+import { usePollStore } from "@/store/usePollStore";
+import { GiveawayPreset } from "@/lib/roulette/saved";
 import {
   buildEntriesFromList,
   pickWeightedWinner,
@@ -115,7 +118,34 @@ export function GameListRoulette({
     setWinner(picked);
     if (picked && excludeWinner) setRemovedIds((prev) => [...prev, picked.id]);
     // Announced at the reveal, not when the item is picked, so chat doesn't spoil the draw.
-    if (picked) announceInChat(t("announce.listaSorteado", { winner: picked.label }));
+    if (picked) {
+      announceInChat(t("announce.listaSorteado", { winner: picked.label }));
+      usePollStore.getState().addGiveawayRecord({
+        mode: "lista",
+        title: overlayTitle,
+        timestamp: Date.now(),
+        winner: { label: picked.label, weight: picked.weight, platforms: [] },
+        participants: spinEntries.map((e) => ({ label: e.label, weight: e.weight, platforms: [] })),
+      });
+    }
+  }
+
+  function savePreset(name: string) {
+    usePollStore.getState().saveGiveawayPreset({
+      mode: "lista",
+      name,
+      title: customTitle.trim(),
+      items: allEntries.map((e) => e.label),
+    });
+  }
+
+  function loadPreset(preset: GiveawayPreset) {
+    if (preset.mode !== "lista") return;
+    setText(preset.items.join("\n"));
+    onCustomTitleChange(preset.title);
+    setRemovedIds([]);
+    setWinner(null);
+    setWinnerId(null);
   }
 
   function handleReset() {
@@ -143,6 +173,15 @@ export function GameListRoulette({
           {t("roulette.limparOverlay")}
         </button>
       </div>
+
+      <SavedPresets
+        mode="lista"
+        canSave={allEntries.length > 0}
+        suggestedName={customTitle}
+        onSave={savePreset}
+        onLoad={loadPreset}
+        disabled={spinning}
+      />
 
       <OverlayTitleField value={customTitle} onChange={onCustomTitleChange} defaultTitle={defaultTitle} />
 

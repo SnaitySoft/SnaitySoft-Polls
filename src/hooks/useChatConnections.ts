@@ -10,6 +10,7 @@ import { getValidTwitchBotToken, getValidKickBotToken } from "@/lib/auth/botToke
 import { useToastStore } from "@/store/useToastStore";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { PollOption } from "@/lib/poll/types";
+import { getWinners } from "@/lib/poll/engine";
 
 const PLATFORM_LABEL: Record<ChatPlatform, string> = { twitch: "Twitch", youtube: "YouTube", kick: "Kick" };
 
@@ -309,12 +310,18 @@ export function useChatConnections(): ChatConnectionActions {
     if (!lastResult || announcedEndId.current === lastResult.poll.id) return;
     announcedEndId.current = lastResult.poll.id;
     if (!settingsRef.current.announceInChat) return;
-    const winnerText = lastResult.winner
-      ? `${lastResult.winner.label} (${lastResult.percentages[lastResult.winner.id]}%)`
-      : t("announce.noVotes");
-    announce(
-      hardTruncate(t("announce.pollEnded", { winner: winnerText, total: lastResult.totalVotes }))
-    );
+    const winners = getWinners(lastResult.poll.options);
+    const fmt = (o: PollOption) => `${o.label} (${lastResult.percentages[o.id] ?? 0}%)`;
+    const message =
+      winners.length === 0
+        ? t("announce.pollEndedNoVotes")
+        : winners.length > 1
+          ? t("announce.pollEndedTie", {
+              winners: winners.map(fmt).join(", "),
+              total: lastResult.totalVotes,
+            })
+          : t("announce.pollEnded", { winner: fmt(winners[0]), total: lastResult.totalVotes });
+    announce(hardTruncate(message));
   }, [lastResult, t]);
 
   return {

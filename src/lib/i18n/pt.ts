@@ -63,6 +63,7 @@ export const pt = {
   "pollHistory.excluirTitle": "Excluir do histórico",
   "pollHistory.vencedora": "Vencedora",
   "pollHistory.semVotos": "Sem votos",
+  "pollHistory.empate": "Empate",
   "pollHistory.totalPorPlataforma": "Total por plataforma",
   "pollHistory.verVotos": "Ver votos individuais ({n})",
   "pollHistory.esconderVotos": "Esconder votos individuais",
@@ -210,7 +211,8 @@ export const pt = {
 
   "announce.pollStarted": "📊 {question} — vote no chat: {options}",
   "announce.pollEnded": "✅ Poll encerrada! Vencedor: {winner} — {total} voto(s)",
-  "announce.noVotes": "sem votos",
+  "announce.pollEndedTie": "✅ Poll encerrada! Empate entre: {winners} — {total} voto(s)",
+  "announce.pollEndedNoVotes": "✅ Poll encerrada! Nenhum voto recebido.",
   "announce.moreOptions": "+{n} mais",
 
   "update.available": "🚀 Nova versão disponível: {version}",

@@ -83,13 +83,22 @@ export function endPoll(poll: Poll): PollResult {
     percentages[opt.id] = totalVotes > 0 ? Math.round((opt.votes / totalVotes) * 100) : 0;
   }
 
-  const sorted = [...poll.options].sort((a, b) => b.votes - a.votes);
-  const winner = totalVotes > 0 ? sorted[0] : null;
+  const winners = getWinners(poll.options);
+  const winner = winners[0] ?? null;
 
   const { voters: _voters, ...pollData } = poll;
   void _voters;
 
-  return { poll: pollData, winner, totalVotes, percentages };
+  return { poll: pollData, winner, winners, totalVotes, percentages };
+}
+
+// Every option tied at the top vote count — more than one means the poll ended in a tie.
+// Empty when nobody voted. Derived from the options (not stored) so history entries saved
+// before ties were supported still resolve correctly.
+export function getWinners(options: PollOption[]): PollOption[] {
+  const max = options.reduce((m, o) => Math.max(m, o.votes), 0);
+  if (max === 0) return [];
+  return options.filter((o) => o.votes === max);
 }
 
 export function serializePoll(poll: Poll): object {

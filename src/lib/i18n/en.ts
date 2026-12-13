@@ -64,6 +64,7 @@ export const en: Record<TranslationKey, string> = {
   "pollHistory.excluirTitle": "Delete from history",
   "pollHistory.vencedora": "Winner",
   "pollHistory.semVotos": "No votes",
+  "pollHistory.empate": "Tie",
   "pollHistory.totalPorPlataforma": "Total by platform",
   "pollHistory.verVotos": "View individual votes ({n})",
   "pollHistory.esconderVotos": "Hide individual votes",
@@ -211,7 +212,8 @@ export const en: Record<TranslationKey, string> = {
 
   "announce.pollStarted": "📊 {question} — vote in chat: {options}",
   "announce.pollEnded": "✅ Poll ended! Winner: {winner} — {total} vote(s)",
-  "announce.noVotes": "no votes",
+  "announce.pollEndedTie": "✅ Poll ended! Tie between: {winners} — {total} vote(s)",
+  "announce.pollEndedNoVotes": "✅ Poll ended! No votes received.",
   "announce.moreOptions": "+{n} more",
 
   "update.available": "🚀 New version available: {version}",

@@ -11,6 +11,7 @@ import { SavedPresets } from "./SavedPresets";
 import { usePollStore } from "@/store/usePollStore";
 import { GiveawayPreset } from "@/lib/roulette/saved";
 import {
+  newSpinId,
   buildEntriesFromList,
   pickWeightedWinner,
   RouletteEntry,
@@ -102,7 +103,7 @@ export function GameListRoulette({
   function handleSpin() {
     if (entries.length < 2 || spinning) return;
     const picked = pickWeightedWinner(entries);
-    const nextSpinId = spinId + 1;
+    const nextSpinId = newSpinId();
     setSpinEntries(entries);
     setWinner(null);
     setWinnerId(picked.id);

@@ -72,6 +72,16 @@ export const DEFAULT_SPIN_SECONDS = 8;
 export const MIN_SPIN_SECONDS = 3;
 export const MAX_SPIN_SECONDS = 30;
 
+// Id for a new draw. The overlay only animates a spinId it hasn't shown yet (so a repeated
+// payload doesn't replay the draw), so ids must never repeat — not between the two modes, which
+// used to count from 1 each (a list draw right after a chat draw reused id 1 and didn't animate),
+// and not across app restarts while the overlay stays open. Clock-based, strictly increasing.
+let lastSpinId = 0;
+export function newSpinId(): number {
+  lastSpinId = Math.max(Date.now(), lastSpinId + 1);
+  return lastSpinId;
+}
+
 export function clampSpinSeconds(sec: number): number {
   return Math.min(MAX_SPIN_SECONDS, Math.max(MIN_SPIN_SECONDS, Math.round(sec)));
 }

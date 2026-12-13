@@ -11,6 +11,7 @@ import { OverlayTitleField } from "./OverlayTitleField";
 import { SavedPresets } from "./SavedPresets";
 import { GiveawayPreset, GiveawayParticipant } from "@/lib/roulette/saved";
 import {
+  newSpinId,
   addChatEntry,
   applyChatWeights,
   SUBSCRIBER_MULTIPLIER_OPTIONS,
@@ -219,7 +220,7 @@ export function ChatKeywordRoulette({
       return;
     }
     const picked = pickWeightedWinner(pool);
-    const nextSpinId = spinId + 1;
+    const nextSpinId = newSpinId();
     setSpinEntries(pool);
     setWinner(null);
     setWinnerId(picked.id);

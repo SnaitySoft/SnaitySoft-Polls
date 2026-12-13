@@ -78,7 +78,10 @@ export function ChatKeywordRoulette({
   const { t } = useTranslation();
 
   const [keyword, setKeyword] = useState("");
-  const [minutesText, setMinutesText] = useState(() => String(entryMinutes));
+  // What the custom-minutes field shows: the draft while typing, otherwise the saved value (which
+  // can change after mount, once the stored preferences load).
+  const [minutesDraft, setMinutesDraft] = useState<string | null>(null);
+  const minutesText = minutesDraft ?? String(entryMinutes);
   const [phase, setPhase] = useState<Phase>("idle");
   const [endsAt, setEndsAt] = useState(0);
   const [now, setNow] = useState(0);
@@ -188,7 +191,7 @@ export function ChatKeywordRoulette({
     if (!trimmedKeyword) return;
     const minutes = clampEntryMinutes(Number(minutesText) || entryMinutes);
     onEntryMinutesChange(minutes);
-    setMinutesText(String(minutes));
+    setMinutesDraft(null);
     // Everything already in the chat log predates the giveaway — mark it seen so it never counts.
     for (const msg of usePollStore.getState().chatLog) seenRef.current.add(msg);
     byUserRef.current = new Map();
@@ -277,7 +280,7 @@ export function ChatKeywordRoulette({
     onCustomTitleChange(preset.title);
     const minutes = clampEntryMinutes(preset.entryMinutes);
     onEntryMinutesChange(minutes);
-    setMinutesText(String(minutes));
+    setMinutesDraft(null);
     onOnePerPersonChange(preset.onePerPerson);
     onSubscriberMultiplierChange(preset.subscriberMultiplier);
   }
@@ -303,7 +306,7 @@ export function ChatKeywordRoulette({
   function commitMinutesText() {
     const minutes = clampEntryMinutes(Number(minutesText) || entryMinutes);
     onEntryMinutesChange(minutes);
-    setMinutesText(String(minutes));
+    setMinutesDraft(null);
   }
 
   const chip = (on: boolean) =>
@@ -368,7 +371,7 @@ export function ChatKeywordRoulette({
                   key={m}
                   onClick={() => {
                     onEntryMinutesChange(m);
-                    setMinutesText(String(m));
+                    setMinutesDraft(null);
                   }}
                   className={chip(entryMinutes === m)}
                 >
@@ -388,7 +391,7 @@ export function ChatKeywordRoulette({
                   max={MAX_ENTRY_MINUTES}
                   value={minutesText}
                   onChange={(e) => {
-                    setMinutesText(e.target.value);
+                    setMinutesDraft(e.target.value);
                     const m = Number(e.target.value);
                     if (Number.isInteger(m) && m >= MIN_ENTRY_MINUTES && m <= MAX_ENTRY_MINUTES) onEntryMinutesChange(m);
                   }}

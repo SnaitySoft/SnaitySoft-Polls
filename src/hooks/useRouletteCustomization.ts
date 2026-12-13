@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import {
   ListLayoutKey,
   ListSizeKey,
@@ -56,10 +56,6 @@ function isValidSize(v: unknown): v is ListSizeKey {
   return typeof v === "string" && LIST_SIZE_OPTIONS.some((o) => o.key === v);
 }
 
-// Reads synchronously so useState's lazy initializer can pick it up on the very first render —
-// no mount effect needed, so there's no flash of default values before the stored ones apply.
-// Throws (and falls back to defaults) during Next.js's static-export prerendering pass in Node,
-// same as useTranslation's detectSystemLocale, since `localStorage` doesn't exist there either.
 // Fields left over from the old wheel (theme, customColors, showLabels, durationMs) are simply
 // ignored; `wheelSize` is still read as a fallback so a saved size carries over to the list.
 function readStored(): StoredCustomization {
@@ -92,63 +88,59 @@ function readStored(): StoredCustomization {
   }
 }
 
-// Purely a per-device preference (layout/size of the draw, default entry period) — kept in
-// localStorage rather than the app's Tauri-backed Settings store, since it doesn't need to
+// A tiny external store over localStorage, read through useSyncExternalStore. The page is
+// prerendered (static export) without localStorage, so the first client render must match that
+// HTML: React renders the defaults (getServerSnapshot) while hydrating, then switches to the
+// stored values. Reading localStorage straight in a useState initializer instead made the first
+// client render differ from the HTML (e.g. a saved title) and broke hydration.
+let current: StoredCustomization | null = null;
+const listeners = new Set<() => void>();
+
+function getSnapshot(): StoredCustomization {
+  return (current ??= readStored());
+}
+
+function getServerSnapshot(): StoredCustomization {
+  return DEFAULTS;
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function update(patch: Partial<StoredCustomization>) {
+  current = { ...getSnapshot(), ...patch };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // ignore — this is a convenience preference, not critical state
+  }
+  listeners.forEach((l) => l());
+}
+
+const setter =
+  <K extends keyof StoredCustomization>(key: K) =>
+  (value: StoredCustomization[K]) =>
+    update({ [key]: value } as Partial<StoredCustomization>);
+
+const setters = {
+  setLayout: setter("layout"),
+  setSize: setter("size"),
+  setEntryMinutes: setter("entryMinutes"),
+  setShowWinnerCard: setter("showWinnerCard"),
+  setSoundEnabled: setter("soundEnabled"),
+  setSoundVolume: setter("soundVolume"),
+  setOnePerPerson: setter("onePerPerson"),
+  setSubscriberMultiplier: setter("subscriberMultiplier"),
+  setListTitle: setter("listTitle"),
+  setChatTitle: setter("chatTitle"),
+};
+
+// Purely a per-device preference (layout/size of the draw, default entry period, titles) — kept
+// in localStorage rather than the app's Tauri-backed Settings store, since it doesn't need to
 // round-trip through Rust or be part of the "clear all app data" reset.
 export function useRouletteCustomization() {
-  const [layout, setLayout] = useState<ListLayoutKey>(() => readStored().layout);
-  const [size, setSize] = useState<ListSizeKey>(() => readStored().size);
-  const [entryMinutes, setEntryMinutes] = useState(() => readStored().entryMinutes);
-  const [showWinnerCard, setShowWinnerCard] = useState(() => readStored().showWinnerCard);
-  const [soundEnabled, setSoundEnabled] = useState(() => readStored().soundEnabled);
-  const [soundVolume, setSoundVolume] = useState(() => readStored().soundVolume);
-  const [onePerPerson, setOnePerPerson] = useState(() => readStored().onePerPerson);
-  const [subscriberMultiplier, setSubscriberMultiplier] = useState(() => readStored().subscriberMultiplier);
-  const [listTitle, setListTitle] = useState(() => readStored().listTitle);
-  const [chatTitle, setChatTitle] = useState(() => readStored().chatTitle);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          layout,
-          size,
-          entryMinutes,
-          showWinnerCard,
-          soundEnabled,
-          soundVolume,
-          onePerPerson,
-          subscriberMultiplier,
-          listTitle,
-          chatTitle,
-        })
-      );
-    } catch {
-      // ignore — this is a convenience preference, not critical state
-    }
-  }, [layout, size, entryMinutes, showWinnerCard, soundEnabled, soundVolume, onePerPerson, subscriberMultiplier, listTitle, chatTitle]);
-
-  return {
-    layout,
-    setLayout,
-    size,
-    setSize,
-    entryMinutes,
-    setEntryMinutes,
-    showWinnerCard,
-    setShowWinnerCard,
-    soundEnabled,
-    setSoundEnabled,
-    soundVolume,
-    setSoundVolume,
-    onePerPerson,
-    setOnePerPerson,
-    subscriberMultiplier,
-    setSubscriberMultiplier,
-    listTitle,
-    setListTitle,
-    chatTitle,
-    setChatTitle,
-  };
+  const values = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  return { ...values, ...setters };
 }

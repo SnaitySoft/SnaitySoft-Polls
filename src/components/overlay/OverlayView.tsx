@@ -1,6 +1,7 @@
 "use client";
 
 import { PollOption } from "@/lib/poll/types";
+import { getWinners } from "@/lib/poll/engine";
 import { VOTE_PLATFORMS, PLATFORM_BAR_COLOR, PLATFORM_LABEL } from "@/lib/poll/platformColors";
 
 interface OverlayData {
@@ -27,9 +28,7 @@ export function OverlayView({ data, transparent = false }: OverlayViewProps) {
 
   const totalVotes = data.options.reduce((s, o) => s + o.votes, 0);
   const isEnded = data.status === "ended";
-  const winner = isEnded
-    ? data.options.reduce((a, b) => (b.votes > a.votes ? b : a), data.options[0])
-    : null;
+  const winnerIds = new Set(isEnded ? getWinners(data.options).map((w) => w.id) : []);
 
   return (
     <div
@@ -58,7 +57,7 @@ export function OverlayView({ data, transparent = false }: OverlayViewProps) {
       <div className="space-y-2">
         {data.options.map((opt, i) => {
           const pct = totalVotes > 0 ? Math.round((opt.votes / totalVotes) * 100) : 0;
-          const isWin = winner?.id === opt.id;
+          const isWin = winnerIds.has(opt.id);
 
           return (
             <div key={opt.id}>

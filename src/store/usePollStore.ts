@@ -176,7 +176,9 @@ export const usePollStore = create<PollStore>((set, get) => ({
     console.log(
       translate("log.pollEnded", {
         question: poll.question,
-        winner: result.winner?.label ?? translate("log.pollEndedNoWinner"),
+        winner: result.winners?.length
+          ? result.winners.map((w) => w.label).join(" | ")
+          : translate("log.pollEndedNoWinner"),
         total: result.totalVotes,
       })
     );

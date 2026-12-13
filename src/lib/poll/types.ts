@@ -33,7 +33,8 @@ export interface Poll {
 
 export interface PollResult {
   poll: Omit<Poll, "voters">;
-  winner: PollOption | null;
+  winner: PollOption | null; // first of `winners`; kept for older saved history
+  winners?: PollOption[]; // all options tied for first — use getWinners(poll.options) to read
   totalVotes: number;
   percentages: Record<string, number>; // optionId → percent
 }

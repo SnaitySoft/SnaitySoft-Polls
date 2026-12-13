@@ -5,6 +5,7 @@ import { History, Trash2, ChevronDown, ChevronUp } from "lucide-react";
 import { usePollStore } from "@/store/usePollStore";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { PollResult, VotePlatform } from "@/lib/poll/types";
+import { getWinners } from "@/lib/poll/engine";
 import { VOTE_PLATFORMS, PLATFORM_BAR_COLOR, PLATFORM_LABEL } from "@/lib/poll/platformColors";
 
 function formatDate(ts: number, locale: "pt" | "en") {
@@ -49,6 +50,8 @@ function HistoryEntryCard({
   const [showAudit, setShowAudit] = useState(false);
   const totals = platformTotals(entry.poll.options);
   const voteLog = entry.poll.voteLog ?? [];
+  const winners = getWinners(entry.poll.options);
+  const winnerIds = new Set(winners.map((w) => w.id));
 
   return (
     <div className="bg-zinc-900 rounded-xl p-4 border border-zinc-700">
@@ -67,11 +70,15 @@ function HistoryEntryCard({
       </div>
 
       <p className="text-xs mt-2">
-        <span className="text-zinc-500">{t("pollHistory.vencedora")}: </span>
-        {entry.winner ? (
-          <span className="text-indigo-300 font-medium">
-            🏆 {entry.winner.label} ({entry.percentages[entry.winner.id] ?? 0}%)
-          </span>
+        {winners.length > 0 ? (
+          <>
+            <span className="text-zinc-500">
+              {t(winners.length > 1 ? "pollHistory.empate" : "pollHistory.vencedora")}:{" "}
+            </span>
+            <span className="text-indigo-300 font-medium">
+              🏆 {winners.map((w) => `${w.label} (${entry.percentages[w.id] ?? 0}%)`).join(", ")}
+            </span>
+          </>
         ) : (
           <span className="text-zinc-500">{t("pollHistory.semVotos")}</span>
         )}
@@ -80,7 +87,7 @@ function HistoryEntryCard({
       <div className="mt-3 space-y-2.5">
         {entry.poll.options.map((opt) => {
           const pct = entry.percentages[opt.id] ?? 0;
-          const isWinner = entry.winner?.id === opt.id;
+          const isWinner = winnerIds.has(opt.id);
           return (
             <div key={opt.id}>
               <div className="flex justify-between gap-2 text-xs mb-1">

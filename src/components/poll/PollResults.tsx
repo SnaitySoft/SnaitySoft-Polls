@@ -3,6 +3,7 @@
 import { BarChart3, Trash2 } from "lucide-react";
 import { usePollStore } from "@/store/usePollStore";
 import { PollOption } from "@/lib/poll/types";
+import { getWinners } from "@/lib/poll/engine";
 import { VOTE_PLATFORMS, PLATFORM_BAR_COLOR, PLATFORM_LABEL } from "@/lib/poll/platformColors";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 
@@ -38,7 +39,7 @@ export function PollResults() {
   const options: PollOption[] = (displayPoll?.options as PollOption[]) ?? [];
   const totalVotes = options.reduce((s, o) => s + o.votes, 0);
   const isEnded = displayPoll?.status === "ended";
-  const winner = lastResult?.winner;
+  const winnerIds = new Set(lastResult ? getWinners(lastResult.poll.options).map((w) => w.id) : []);
 
   return (
     <div className="bg-zinc-900 rounded-xl p-5 border border-zinc-700 space-y-4">
@@ -75,7 +76,7 @@ export function PollResults() {
       <div className="space-y-3">
         {options.map((opt, i) => {
           const pct = totalVotes > 0 ? Math.round((opt.votes / totalVotes) * 100) : 0;
-          const isWinner = isEnded && winner?.id === opt.id;
+          const isWinner = isEnded && winnerIds.has(opt.id);
 
           return (
             <div key={opt.id}>

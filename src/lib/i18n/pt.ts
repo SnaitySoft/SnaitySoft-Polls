@@ -63,6 +63,16 @@ export const pt = {
   "pollHistory.nenhumaPoll": "Nenhuma poll encerrada ainda",
   "pollHistory.resultadoApareceAqui": "O resultado de cada poll encerrada aparece aqui.",
   "pollHistory.excluirTitle": "Excluir do histórico",
+  "pollHistory.vencedora": "Vencedora",
+  "pollHistory.semVotos": "Sem votos",
+  "pollHistory.empate": "Empate",
+  "pollHistory.totalPorPlataforma": "Total por plataforma",
+  "pollHistory.verVotos": "Ver votos individuais ({n})",
+  "pollHistory.esconderVotos": "Esconder votos individuais",
+  "pollHistory.nenhumVotoRegistrado": "Nenhum voto registrado (poll antiga, sem auditoria salva).",
+  "pollHistory.colHorario": "Horário",
+  "pollHistory.colUsuario": "Usuário",
+  "pollHistory.colOpcao": "Opção",
 
   "roulette.titulo": "Roleta de Sorteio",
   "roulette.descricao": "Sorteie um espectador do chat ou um item de uma lista personalizada.",
@@ -259,7 +269,8 @@ export const pt = {
 
   "announce.pollStarted": "📊 {question} — vote no chat: {options}",
   "announce.pollEnded": "✅ Poll encerrada! Vencedor: {winner} — {total} voto(s)",
-  "announce.noVotes": "sem votos",
+  "announce.pollEndedTie": "✅ Poll encerrada! Empate entre: {winners} — {total} voto(s)",
+  "announce.pollEndedNoVotes": "✅ Poll encerrada! Nenhum voto recebido.",
   "announce.moreOptions": "+{n} mais",
 
   "update.available": "🚀 Nova versão disponível: {version}",

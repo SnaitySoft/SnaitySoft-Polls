@@ -5,8 +5,10 @@ import { translate } from "@/lib/i18n/useTranslation";
 // public HTTPS URL — not viable for a local desktop app. Reading instead uses the same
 // public Pusher WebSocket kick.com's own site connects to. This is unofficial and could
 // change without notice; if it stops working, that's the first place to look.
+// The app key was rotated in Oct 2026 (old 32cbd69e4b950bf97679 now closes with
+// 4001 "App key ... not in this cluster"); if that error shows up again, the key moved again.
 const PUSHER_WS_URL =
-  "wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0-rc2&flash=false";
+  "wss://ws-us2.pusher.com/app/34bf7a0ff419a2a775b9?protocol=7&client=js&version=8.4.0&flash=false";
 const RECONNECT_DELAY_MS = 3000;
 
 interface KickChatMessagePayload {
@@ -28,6 +30,15 @@ export class KickChatConnector {
   private chatroomId: number | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
+
+  // Unlike Twitch's tmi.js (which flags self-sent messages so we can drop them), Kick's
+  // Pusher feed echoes back everything posted in the chatroom — including our own say()
+  // announcements — with no "this was me" marker. We can't filter by sender id either,
+  // since that's the same account a streamer legitimately votes from when testing with
+  // their own bot. Instead, track the exact text of what we just sent and swallow the
+  // next matching echo from that account within a short window.
+  private pendingSentTexts = new Map<string, number>(); // content -> expiry ms
+  private static readonly ECHO_WINDOW_MS = 5000;
 
   constructor(
     username: string,
@@ -79,17 +90,35 @@ export class KickChatConnector {
           data: { channel: `chatrooms.${this.chatroomId}.v2` },
         })
       );
-      this.onStatusChange("connected");
     };
 
     ws.onmessage = (evt) => {
       try {
         const outer = JSON.parse(evt.data);
+        // Only report "connected" once Pusher confirms the subscription — an open socket
+        // alone isn't proof, since a rejected app key still opens before erroring out.
+        if (outer.event === "pusher_internal:subscription_succeeded") {
+          this.onStatusChange("connected");
+          return;
+        }
+        if (outer.event === "pusher:error") {
+          console.error("[kick] pusher error", outer.data);
+          this.onStatusChange("error");
+          return;
+        }
         if (outer.event !== "App\\Events\\ChatMessageEvent") return;
 
         const payload: KickChatMessagePayload = JSON.parse(outer.data);
         const sender = payload.sender ?? payload.user;
         if (!sender) return;
+
+        if (sender.id === this.broadcasterUserId) {
+          const expiry = this.pendingSentTexts.get(payload.content);
+          if (expiry !== undefined) {
+            this.pendingSentTexts.delete(payload.content);
+            if (expiry > Date.now()) return; // echo of our own say() — not a viewer message
+          }
+        }
 
         const msg: ChatMessage = {
           platform: "kick",
@@ -104,9 +133,16 @@ export class KickChatConnector {
       }
     };
 
-    ws.onclose = () => {
+    ws.onclose = (evt) => {
       if (this.ws === ws) this.ws = null;
       if (this.stopped) return;
+      // Pusher 4000–4099 close codes are permanent (bad app key, over quota…) — retrying
+      // the same URL can't succeed, so stay in "error" instead of looping every 3s.
+      if (evt.code >= 4000 && evt.code < 4100) {
+        console.error(`[kick] pusher closed ${evt.code}: ${evt.reason}`);
+        this.onStatusChange("error");
+        return;
+      }
       this.onStatusChange("disconnected");
       this.reconnectTimer = setTimeout(() => this.openSocket(), RECONNECT_DELAY_MS);
     };
@@ -119,6 +155,7 @@ export class KickChatConnector {
     this.ws?.close();
     this.ws = null;
     this.chatroomId = null;
+    this.pendingSentTexts.clear();
     this.onStatusChange("disconnected");
   }
 
@@ -148,6 +185,8 @@ export class KickChatConnector {
         console.error(
           translate("log.kickSayHttpError", { status: res.status, statusText: res.statusText, body })
         );
+      } else {
+        this.pendingSentTexts.set(message, Date.now() + KickChatConnector.ECHO_WINDOW_MS);
       }
     } catch (e) {
       // best-effort — chat announcement failures shouldn't break the poll flow

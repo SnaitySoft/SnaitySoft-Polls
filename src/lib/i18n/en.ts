@@ -64,6 +64,16 @@ export const en: Record<TranslationKey, string> = {
   "pollHistory.nenhumaPoll": "No ended polls yet",
   "pollHistory.resultadoApareceAqui": "Each ended poll's result appears here.",
   "pollHistory.excluirTitle": "Delete from history",
+  "pollHistory.vencedora": "Winner",
+  "pollHistory.semVotos": "No votes",
+  "pollHistory.empate": "Tie",
+  "pollHistory.totalPorPlataforma": "Total by platform",
+  "pollHistory.verVotos": "View individual votes ({n})",
+  "pollHistory.esconderVotos": "Hide individual votes",
+  "pollHistory.nenhumVotoRegistrado": "No votes recorded (older poll, saved before audit log existed).",
+  "pollHistory.colHorario": "Time",
+  "pollHistory.colUsuario": "User",
+  "pollHistory.colOpcao": "Option",
 
   "roulette.titulo": "Giveaway Roulette",
   "roulette.descricao": "Draw a viewer from chat or an item from a custom list.",
@@ -260,7 +270,8 @@ export const en: Record<TranslationKey, string> = {
 
   "announce.pollStarted": "📊 {question} — vote in chat: {options}",
   "announce.pollEnded": "✅ Poll ended! Winner: {winner} — {total} vote(s)",
-  "announce.noVotes": "no votes",
+  "announce.pollEndedTie": "✅ Poll ended! Tie between: {winners} — {total} vote(s)",
+  "announce.pollEndedNoVotes": "✅ Poll ended! No votes received.",
   "announce.moreOptions": "+{n} more",
 
   "update.available": "🚀 New version available: {version}",

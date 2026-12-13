@@ -7,6 +7,20 @@ The `## [x.y.z]` heading text below this line is what `.github/workflows/release
 extracts as the GitHub release body when you push a matching `vx.y.z` tag — keep it
 updated before tagging a release, or the workflow falls back to a generic message.
 
+## [0.3.1] - 2026-12-13
+
+### Fixed
+
+- **Kick chat works again.** Kick rotated the key its chat feed uses, so no Kick messages or
+  votes were arriving even though the connection looked fine. The connector now uses the new
+  key, and it shows an error instead of looking "connected" if Kick ever rejects it again.
+- **Ties are now reported as ties.** A poll that ended with two or more options tied for the
+  most votes announced only one of them as the winner. The chat message now reads
+  "Tie between: A (50%), B (50%)", and the results, history and overlay preview highlight
+  every tied option.
+- A poll that ended with no votes no longer announces "Winner: no votes" in chat. It now
+  says no votes were received, and the history shows just "No votes".
+
 ## [0.3.0] - 2026-10-04
 
 ### ✨ Highlights

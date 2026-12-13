@@ -15,21 +15,19 @@ export interface PollsData {
   history: PollResult[];
 }
 
+// Throws if the store can't be read. Callers must NOT fall back to saving defaults on failure:
+// that would overwrite the real file (logins, history) with empty values.
 export async function loadPollsData(): Promise<Partial<PollsData>> {
-  try {
-    const store = await getStore();
-    const result: Partial<PollsData> = {};
+  const store = await getStore();
+  const result: Partial<PollsData> = {};
 
-    const templates = await store.get<PollTemplate[]>("templates");
-    const history = await store.get<PollResult[]>("history");
+  const templates = await store.get<PollTemplate[]>("templates");
+  const history = await store.get<PollResult[]>("history");
 
-    if (templates) result.templates = templates;
-    if (history) result.history = history;
+  if (templates) result.templates = templates;
+  if (history) result.history = history;
 
-    return result;
-  } catch {
-    return {};
-  }
+  return result;
 }
 
 export async function savePollsData(data: PollsData): Promise<void> {

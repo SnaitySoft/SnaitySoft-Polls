@@ -15,6 +15,7 @@ export function useSettingsPersistence() {
   const [loaded, setLoaded] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstLoad = useRef(true);
+  const saveBlocked = useRef(false);
 
   // load on mount
   useEffect(() => {
@@ -32,6 +33,14 @@ export function useSettingsPersistence() {
         // it reflects the just-loaded locale instead of always printing in the previous one.
         console.log(translate("log.settingsLoaded", { count: Object.keys(merged).length }));
       })
+      .catch((err) => {
+        // Couldn't read settings.json (e.g. the store handle went stale across a webview
+        // reload). Saving now would write the in-memory defaults over the real file and wipe
+        // the bot logins — so autosave stays off for this session instead.
+        saveBlocked.current = true;
+        console.error(translate("log.settingsLoadFailed"), err);
+        useToastStore.getState().pushToast(translate("toast.falhaCarregarConfiguracoes"), "error");
+      })
       .finally(() => {
         setLoaded(true);
         isFirstLoad.current = false;
@@ -41,7 +50,7 @@ export function useSettingsPersistence() {
 
   // auto-save with debounce whenever settings change (skip first render)
   useEffect(() => {
-    if (isFirstLoad.current || !loaded) return;
+    if (isFirstLoad.current || !loaded || saveBlocked.current) return;
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
 

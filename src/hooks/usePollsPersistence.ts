@@ -12,6 +12,7 @@ export function usePollsPersistence() {
   const [loaded, setLoaded] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstLoad = useRef(true);
+  const saveBlocked = useRef(false);
 
   // Waits for useSettingsPersistence to finish loading first (assumes it's mounted
   // alongside this hook, which it always is in app/page.tsx) — locale lives in settings,
@@ -32,6 +33,13 @@ export function usePollsPersistence() {
           })
         );
       })
+      .catch((err) => {
+        // Same guard as useSettingsPersistence: never save over polls-data.json after failing
+        // to read it, or the templates/history in it would be replaced by empty lists.
+        saveBlocked.current = true;
+        console.error(translate("log.pollsDataLoadFailed"), err);
+        useToastStore.getState().pushToast(translate("toast.falhaCarregarPolls"), "error");
+      })
       .finally(() => {
         setLoaded(true);
         isFirstLoad.current = false;
@@ -41,7 +49,7 @@ export function usePollsPersistence() {
 
   // auto-save with debounce whenever templates/history change (skip first render)
   useEffect(() => {
-    if (isFirstLoad.current || !loaded) return;
+    if (isFirstLoad.current || !loaded || saveBlocked.current) return;
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
 

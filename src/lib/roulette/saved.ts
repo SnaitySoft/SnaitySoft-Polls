@@ -27,6 +27,7 @@ export interface ChatGiveawayPreset {
 export type GiveawayPreset = ListGiveawayPreset | ChatGiveawayPreset;
 
 export interface GiveawayParticipant {
+  id?: string; // entry id (chat: "platform:userid") — names can repeat across platforms
   label: string;
   weight: number;
   platforms: VotePlatform[];

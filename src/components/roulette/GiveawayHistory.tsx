@@ -78,7 +78,12 @@ function RecordCard({ record, onDelete }: { record: GiveawayRecord; onDelete: ()
             <div key={`${p.label}-${i}`} className="flex items-center justify-between gap-2 text-xs">
               <ParticipantName
                 p={p}
-                className={p.label === record.winner.label ? "text-indigo-300 font-medium" : "text-zinc-300"}
+                className={
+                  // older records have no id — fall back to the name
+                  (record.winner.id ? p.id === record.winner.id : p.label === record.winner.label)
+                    ? "text-indigo-300 font-medium"
+                    : "text-zinc-300"
+                }
               />
               {record.mode === "chat" && (
                 <span className="text-zinc-500 shrink-0">{t("roulette.pesoAbrev", { n: p.weight })}</span>

@@ -123,15 +123,18 @@ export function applyChatWeights(entries: RouletteEntry[], rules: ChatWeightRule
   });
 }
 
-// Adds one chat message to a giveaway's participants (keyed by lowercased username) if it
-// contains the keyword. Message count, platforms and the subscriber flag aggregate across every
-// platform that username appears on; the stored `weight` is the raw message count — pass the
-// entries through applyChatWeights to get the weights a draw should use. Returns whether it counted.
+// Adds one chat message to a giveaway's participants if it contains the keyword. Each account is
+// its own participant, keyed by platform + user id: the app can't tell that two accounts belong
+// to the same person, and matching by name would both merge different people who share a nick
+// across platforms and still let one person with two different nicks in twice. The stored
+// `weight` is the raw message count — pass the entries through applyChatWeights to get the
+// weights a draw should use. Returns whether it counted.
 export function addChatEntry(byUser: Map<string, RouletteEntry>, msg: ChatMessage, keyword: string): boolean {
   const needle = keyword.trim().toLowerCase();
   if (!needle || !msg.text.toLowerCase().includes(needle)) return false;
-  const key = msg.username.trim().toLowerCase();
-  if (!key) return false;
+  const account = (msg.userId || msg.username).trim().toLowerCase();
+  if (!account || !msg.username.trim()) return false;
+  const key = `${msg.platform}:${account}`;
 
   const existing = byUser.get(key);
   if (existing) {
@@ -139,10 +142,10 @@ export function addChatEntry(byUser: Map<string, RouletteEntry>, msg: ChatMessag
     const messages = (existing.messages ?? existing.weight) + 1;
     byUser.set(key, {
       ...existing,
+      label: msg.username.trim(), // latest display name, in case they renamed mid-giveaway
       weight: messages,
       messages,
       subscriber: Boolean(existing.subscriber || msg.isSubscriber),
-      platforms: existing.platforms.includes(msg.platform) ? existing.platforms : [...existing.platforms, msg.platform],
     });
   } else {
     byUser.set(key, {

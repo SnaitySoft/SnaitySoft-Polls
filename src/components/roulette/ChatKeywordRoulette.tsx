@@ -246,6 +246,7 @@ export function ChatKeywordRoulette({
     if (picked) {
       announceInChat(t("announce.sorteioVencedor", { winner: picked.label, n: spinEntries.length }));
       const toParticipant = (e: RouletteEntry): GiveawayParticipant => ({
+        id: e.id,
         label: e.label,
         weight: e.weight,
         platforms: e.platforms,

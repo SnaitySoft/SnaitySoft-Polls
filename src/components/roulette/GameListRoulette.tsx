@@ -124,8 +124,8 @@ export function GameListRoulette({
         mode: "lista",
         title: overlayTitle,
         timestamp: Date.now(),
-        winner: { label: picked.label, weight: picked.weight, platforms: [] },
-        participants: spinEntries.map((e) => ({ label: e.label, weight: e.weight, platforms: [] })),
+        winner: { id: picked.id, label: picked.label, weight: picked.weight, platforms: [] },
+        participants: spinEntries.map((e) => ({ id: e.id, label: e.label, weight: e.weight, platforms: [] })),
       });
     }
   }

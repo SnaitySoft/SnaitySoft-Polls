@@ -11,19 +11,11 @@ import { useToastStore } from "@/store/useToastStore";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { PollOption } from "@/lib/poll/types";
 import { getWinners } from "@/lib/poll/engine";
+import { MAX_ANNOUNCE_LENGTH, hardTruncate, registerChatAnnouncer } from "@/lib/chat/announcer";
 
 const PLATFORM_LABEL: Record<ChatPlatform, string> = { twitch: "Twitch", youtube: "YouTube", kick: "Kick" };
 
-// Twitch's IRC PRIVMSG limit and Kick's documented POST /public/v1/chat "content" field both
-// cap at 500 characters — this margin leaves room for encoding differences (unicode/emoji
-// byte-length vs character count) rather than cutting it exactly at the wire.
-const MAX_ANNOUNCE_LENGTH = 480;
-
 type TFn = ReturnType<typeof useTranslation>["t"];
-
-function hardTruncate(message: string): string {
-  return message.length > MAX_ANNOUNCE_LENGTH ? message.slice(0, MAX_ANNOUNCE_LENGTH - 1) + "…" : message;
-}
 
 // With up to 10 options and no length cap on option text, the naive "1) label 2) label..."
 // list can blow past the platform limit — drop trailing options (replaced by a "+N more"
@@ -296,6 +288,16 @@ export function useChatConnections(): ChatConnectionActions {
     twitchRef.current?.say(message);
     kickRef.current?.say(message);
   }
+
+  // Lets the giveaway (src/lib/chat/announcer.ts) post through these same bot connections.
+  useEffect(() => {
+    registerChatAnnouncer((message) => {
+      console.log("[announce]", message, { twitch: !!twitchRef.current, kick: !!kickRef.current });
+      twitchRef.current?.say(message);
+      kickRef.current?.say(message);
+    });
+    return () => registerChatAnnouncer(null);
+  }, []);
 
   const announcedStartId = useRef<string | null>(null);
   useEffect(() => {

@@ -1,65 +1,65 @@
 import { useEffect, useState } from "react";
 import {
-  WheelThemeKey,
-  WheelSizeKey,
-  DEFAULT_WHEEL_THEME,
-  DEFAULT_SPIN_DURATION_MS,
-  DEFAULT_WHEEL_SIZE,
+  ListLayoutKey,
+  ListSizeKey,
+  DEFAULT_LIST_LAYOUT,
+  DEFAULT_LIST_SIZE,
+  DEFAULT_SHOW_WINNER_CARD,
+  DEFAULT_ENTRY_MINUTES,
   DEFAULT_SOUND_ENABLED,
   DEFAULT_SOUND_VOLUME,
-  WHEEL_THEMES,
-  WHEEL_SIZE_OPTIONS,
-  CUSTOM_THEME_DEFAULT_COLORS,
+  LIST_LAYOUTS,
+  LIST_SIZE_OPTIONS,
+  clampEntryMinutes,
 } from "@/lib/roulette/engine";
 
 const STORAGE_KEY = "roulette-customization";
 
 interface StoredCustomization {
-  theme: WheelThemeKey;
-  customColors: string[];
-  durationMs: number;
-  showLabels: boolean;
-  wheelSize: WheelSizeKey;
+  layout: ListLayoutKey;
+  size: ListSizeKey;
+  entryMinutes: number;
+  showWinnerCard: boolean;
   soundEnabled: boolean;
   soundVolume: number;
 }
 
 const DEFAULTS: StoredCustomization = {
-  theme: DEFAULT_WHEEL_THEME,
-  customColors: CUSTOM_THEME_DEFAULT_COLORS,
-  durationMs: DEFAULT_SPIN_DURATION_MS,
-  showLabels: true,
-  wheelSize: DEFAULT_WHEEL_SIZE,
+  layout: DEFAULT_LIST_LAYOUT,
+  size: DEFAULT_LIST_SIZE,
+  entryMinutes: DEFAULT_ENTRY_MINUTES,
+  showWinnerCard: DEFAULT_SHOW_WINNER_CARD,
   soundEnabled: DEFAULT_SOUND_ENABLED,
   soundVolume: DEFAULT_SOUND_VOLUME,
 };
 
-function isValidTheme(v: unknown): v is WheelThemeKey {
-  return v === "custom" || (typeof v === "string" && v in WHEEL_THEMES);
+function isValidLayout(v: unknown): v is ListLayoutKey {
+  return typeof v === "string" && v in LIST_LAYOUTS;
 }
 
-function isValidSize(v: unknown): v is WheelSizeKey {
-  return typeof v === "string" && WHEEL_SIZE_OPTIONS.some((o) => o.key === v);
+function isValidSize(v: unknown): v is ListSizeKey {
+  return typeof v === "string" && LIST_SIZE_OPTIONS.some((o) => o.key === v);
 }
 
 // Reads synchronously so useState's lazy initializer can pick it up on the very first render —
 // no mount effect needed, so there's no flash of default values before the stored ones apply.
 // Throws (and falls back to defaults) during Next.js's static-export prerendering pass in Node,
 // same as useTranslation's detectSystemLocale, since `localStorage` doesn't exist there either.
+// Fields left over from the old wheel (theme, customColors, showLabels, durationMs) are simply
+// ignored; `wheelSize` is still read as a fallback so a saved size carries over to the list.
 function readStored(): StoredCustomization {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULTS;
-    const parsed = JSON.parse(raw) as Partial<StoredCustomization>;
+    const parsed = JSON.parse(raw) as Partial<StoredCustomization> & { wheelSize?: unknown };
+    const size = parsed.size ?? parsed.wheelSize;
     return {
-      theme: isValidTheme(parsed.theme) ? parsed.theme : DEFAULTS.theme,
-      customColors:
-        Array.isArray(parsed.customColors) && parsed.customColors.every((c) => typeof c === "string")
-          ? parsed.customColors
-          : DEFAULTS.customColors,
-      durationMs: typeof parsed.durationMs === "number" ? parsed.durationMs : DEFAULTS.durationMs,
-      showLabels: typeof parsed.showLabels === "boolean" ? parsed.showLabels : DEFAULTS.showLabels,
-      wheelSize: isValidSize(parsed.wheelSize) ? parsed.wheelSize : DEFAULTS.wheelSize,
+      layout: isValidLayout(parsed.layout) ? parsed.layout : DEFAULTS.layout,
+      size: isValidSize(size) ? size : DEFAULTS.size,
+      entryMinutes:
+        typeof parsed.entryMinutes === "number" ? clampEntryMinutes(parsed.entryMinutes) : DEFAULTS.entryMinutes,
+      showWinnerCard:
+        typeof parsed.showWinnerCard === "boolean" ? parsed.showWinnerCard : DEFAULTS.showWinnerCard,
       soundEnabled: typeof parsed.soundEnabled === "boolean" ? parsed.soundEnabled : DEFAULTS.soundEnabled,
       soundVolume:
         typeof parsed.soundVolume === "number" && parsed.soundVolume >= 0 && parsed.soundVolume <= 100
@@ -71,15 +71,14 @@ function readStored(): StoredCustomization {
   }
 }
 
-// Purely a decorative per-device preference (which colors/speed/size the wheel uses) — kept in
+// Purely a per-device preference (layout/size of the draw, default entry period) — kept in
 // localStorage rather than the app's Tauri-backed Settings store, since it doesn't need to
 // round-trip through Rust or be part of the "clear all app data" reset.
 export function useRouletteCustomization() {
-  const [theme, setTheme] = useState<WheelThemeKey>(() => readStored().theme);
-  const [customColors, setCustomColors] = useState<string[]>(() => readStored().customColors);
-  const [durationMs, setDurationMs] = useState(() => readStored().durationMs);
-  const [showLabels, setShowLabels] = useState(() => readStored().showLabels);
-  const [wheelSize, setWheelSize] = useState<WheelSizeKey>(() => readStored().wheelSize);
+  const [layout, setLayout] = useState<ListLayoutKey>(() => readStored().layout);
+  const [size, setSize] = useState<ListSizeKey>(() => readStored().size);
+  const [entryMinutes, setEntryMinutes] = useState(() => readStored().entryMinutes);
+  const [showWinnerCard, setShowWinnerCard] = useState(() => readStored().showWinnerCard);
   const [soundEnabled, setSoundEnabled] = useState(() => readStored().soundEnabled);
   const [soundVolume, setSoundVolume] = useState(() => readStored().soundVolume);
 
@@ -87,24 +86,22 @@ export function useRouletteCustomization() {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ theme, customColors, durationMs, showLabels, wheelSize, soundEnabled, soundVolume })
+        JSON.stringify({ layout, size, entryMinutes, showWinnerCard, soundEnabled, soundVolume })
       );
     } catch {
       // ignore — this is a convenience preference, not critical state
     }
-  }, [theme, customColors, durationMs, showLabels, wheelSize, soundEnabled, soundVolume]);
+  }, [layout, size, entryMinutes, showWinnerCard, soundEnabled, soundVolume]);
 
   return {
-    theme,
-    setTheme,
-    customColors,
-    setCustomColors,
-    durationMs,
-    setDurationMs,
-    showLabels,
-    setShowLabels,
-    wheelSize,
-    setWheelSize,
+    layout,
+    setLayout,
+    size,
+    setSize,
+    entryMinutes,
+    setEntryMinutes,
+    showWinnerCard,
+    setShowWinnerCard,
     soundEnabled,
     setSoundEnabled,
     soundVolume,

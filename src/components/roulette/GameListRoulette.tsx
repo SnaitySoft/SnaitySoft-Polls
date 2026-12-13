@@ -4,26 +4,38 @@ import { useEffect, useMemo, useState } from "react";
 import { Gamepad2, Play, RotateCcw, EyeOff } from "lucide-react";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { Toggle } from "@/components/ui/Toggle";
-import { RouletteWheel } from "./RouletteWheel";
-import { buildEntriesFromList, pickWeightedWinner, RouletteEntry } from "@/lib/roulette/engine";
-import { broadcastRouletteSpin, broadcastRoulettePreview, broadcastRouletteClear } from "@/lib/roulette/overlay";
+import { announceInChat } from "@/lib/chat/announcer";
+import { RouletteList } from "./RouletteList";
+import {
+  buildEntriesFromList,
+  pickWeightedWinner,
+  RouletteEntry,
+  ListLayoutKey,
+  SPIN_DURATION_MS,
+} from "@/lib/roulette/engine";
+import {
+  broadcastRouletteSpin,
+  broadcastRoulettePreview,
+  broadcastRouletteClear,
+  RouletteSpinOptions,
+} from "@/lib/roulette/overlay";
 
 interface GameListRouletteProps {
+  active: boolean; // this mode's tab is the one on screen (both stay mounted)
   sendToOverlay: boolean;
-  colors: readonly string[];
-  durationMs: number;
-  showLabels: boolean;
+  layout: ListLayoutKey;
   scale: number;
+  showWinnerCard: boolean;
   soundEnabled: boolean;
   soundVolume: number;
 }
 
 export function GameListRoulette({
+  active,
   sendToOverlay,
-  colors,
-  durationMs,
-  showLabels,
+  layout,
   scale,
+  showWinnerCard,
   soundEnabled,
   soundVolume,
 }: GameListRouletteProps) {
@@ -36,76 +48,68 @@ export function GameListRoulette({
   const [spinning, setSpinning] = useState(false);
   const [winnerId, setWinnerId] = useState<string | null>(null);
   const [winner, setWinner] = useState<RouletteEntry | null>(null);
+  // Snapshot of the list the last draw ran on — shown while it animates and while its result is
+  // on screen, so removing the winner afterwards doesn't shift the list under the highlight.
+  const [spinEntries, setSpinEntries] = useState<RouletteEntry[]>([]);
 
   const allEntries = useMemo(() => buildEntriesFromList(text.split("\n")), [text]);
   const entries = useMemo(() => allEntries.filter((e) => !removedIds.includes(e.id)), [allEntries, removedIds]);
+  const showingDraw = spinning || winner !== null;
+  const displayEntries = showingDraw ? spinEntries : entries;
   const overlayTitle = t("roulette.modoLista");
+  const footerFor = (count: number) => (count > 0 ? t("roulette.lista.itensContagem", { n: count }) : "");
+  const overlayOptionsFor = (count: number): RouletteSpinOptions => ({
+    durationMs: SPIN_DURATION_MS,
+    layout,
+    scale,
+    footerText: footerFor(count),
+    winnerTag: t("roulette.vencedor"),
+    emptyText: "",
+    showWinnerCard,
+    soundEnabled,
+    soundVolume,
+  });
 
   // Hides the overlay's roulette box on navigating away — it's meant to appear only while this
   // screen is actively driving a spin, not linger in OBS after the streamer moves on.
   useEffect(() => broadcastRouletteClear, []);
 
-  // Keeps the overlay's wheel live while the streamer is still pasting/editing the list — not
-  // just frozen/blank until the first spin. spinId 0 (see broadcastRoulettePreview) means
-  // neither renderer treats this as a spin to animate. Skipped while a winner is showing:
-  // "remover item sorteado" changes `entries` right after a spin ends (by excluding the
-  // winner), which would otherwise re-fire this and stomp the just-revealed result back to a
-  // plain preview.
+  // Keeps the overlay's list live while the streamer is still pasting/editing it — not just
+  // frozen/blank until the first draw. spinId 0 (see broadcastRoulettePreview) means neither
+  // renderer treats this as a draw to animate. Skipped while a winner is showing: "remover item
+  // sorteado" changes `entries` right after a draw ends (by excluding the winner), which would
+  // otherwise re-fire this and stomp the just-revealed result back to a plain preview.
   useEffect(() => {
-    if (!sendToOverlay || spinning || winner) return;
+    if (!active || !sendToOverlay || spinning || winner) return;
     if (entries.length === 0) {
       broadcastRouletteClear();
       return;
     }
-    broadcastRoulettePreview(overlayTitle, entries, {
-      durationMs,
-      colors,
-      showLabels,
-      scale,
-      showParticipantCount: false,
-      soundEnabled,
-      soundVolume,
-    });
-  }, [
-    entries,
-    sendToOverlay,
-    spinning,
-    winner,
-    overlayTitle,
-    durationMs,
-    colors,
-    showLabels,
-    scale,
-    soundEnabled,
-    soundVolume,
-  ]);
+    broadcastRoulettePreview(overlayTitle, entries, overlayOptionsFor(entries.length));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- overlayOptionsFor only reads the values listed
+  }, [active, entries, sendToOverlay, spinning, winner, overlayTitle, layout, scale, showWinnerCard, soundEnabled, soundVolume, t]);
 
   function handleSpin() {
     if (entries.length < 2 || spinning) return;
     const picked = pickWeightedWinner(entries);
     const nextSpinId = spinId + 1;
+    setSpinEntries(entries);
     setWinner(null);
     setWinnerId(picked.id);
     setSpinning(true);
     setSpinId(nextSpinId);
     if (sendToOverlay) {
-      broadcastRouletteSpin(overlayTitle, entries, picked.id, nextSpinId, {
-        durationMs,
-        colors,
-        showLabels,
-        scale,
-        showParticipantCount: false,
-        soundEnabled,
-        soundVolume,
-      });
+      broadcastRouletteSpin(overlayTitle, entries, picked.id, nextSpinId, overlayOptionsFor(entries.length));
     }
   }
 
   function handleSpinEnd() {
     setSpinning(false);
-    const picked = entries.find((e) => e.id === winnerId) ?? null;
+    const picked = spinEntries.find((e) => e.id === winnerId) ?? null;
     setWinner(picked);
     if (picked && excludeWinner) setRemovedIds((prev) => [...prev, picked.id]);
+    // Announced at the reveal, not when the item is picked, so chat doesn't spoil the draw.
+    if (picked) announceInChat(t("announce.listaSorteado", { winner: picked.label }));
   }
 
   function handleReset() {
@@ -151,17 +155,20 @@ export function GameListRoulette({
         />
       </div>
 
-      <RouletteWheel
-        entries={entries}
-        spinId={spinId}
-        winnerId={winnerId}
-        onSpinEnd={handleSpinEnd}
-        emptyLabel={t("roulette.lista.minimoDoisItens")}
-        colors={colors}
-        durationMs={durationMs}
-        showLabels={showLabels}
-        scale={scale}
-      />
+      <div className="flex justify-center overflow-x-auto py-2">
+        <RouletteList
+          entries={displayEntries}
+          spinId={spinId}
+          winnerId={showingDraw ? winnerId : null}
+          onSpinEnd={handleSpinEnd}
+          emptyLabel={t("roulette.lista.minimoDoisItens")}
+          title={overlayTitle}
+          footerText={footerFor(displayEntries.length)}
+          layout={layout}
+          durationMs={SPIN_DURATION_MS}
+          scale={scale}
+        />
+      </div>
 
       {winner && !spinning && (
         <div className="rounded-lg bg-gradient-to-r from-indigo-600/20 to-purple-600/20 border border-indigo-500/40 px-4 py-3 text-center">

@@ -7,20 +7,11 @@ import { useTranslation } from "@/lib/i18n/useTranslation";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { Toggle } from "@/components/ui/Toggle";
 import { useRouletteCustomization } from "@/hooks/useRouletteCustomization";
-import {
-  WHEEL_THEMES,
-  WheelThemeKey,
-  SPIN_DURATION_OPTIONS,
-  WHEEL_SIZE_OPTIONS,
-  wheelScaleFor,
-} from "@/lib/roulette/engine";
+import { LIST_SIZE_OPTIONS, LIST_LAYOUT_KEYS, listScaleFor } from "@/lib/roulette/engine";
 import { ChatKeywordRoulette } from "./ChatKeywordRoulette";
 import { GameListRoulette } from "./GameListRoulette";
 
 type Mode = "chat" | "lista";
-
-const PRESET_THEME_KEYS = Object.keys(WHEEL_THEMES) as Exclude<WheelThemeKey, "custom">[];
-const THEME_KEYS: WheelThemeKey[] = [...PRESET_THEME_KEYS, "custom"];
 
 export function RouletteView() {
   const { t } = useTranslation();
@@ -29,16 +20,14 @@ export function RouletteView() {
   const [sendToOverlay, setSendToOverlay] = useState(true);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const {
-    theme,
-    setTheme,
-    customColors,
-    setCustomColors,
-    durationMs,
-    setDurationMs,
-    showLabels,
-    setShowLabels,
-    wheelSize,
-    setWheelSize,
+    layout,
+    setLayout,
+    size,
+    setSize,
+    entryMinutes,
+    setEntryMinutes,
+    showWinnerCard,
+    setShowWinnerCard,
     soundEnabled,
     setSoundEnabled,
     soundVolume,
@@ -52,12 +41,11 @@ export function RouletteView() {
   }, []);
 
   const overlayUrl = `http://localhost:${port}/?view=roulette`;
-  const colors = theme === "custom" ? customColors : WHEEL_THEMES[theme];
-  const scale = wheelScaleFor(wheelSize);
-
-  function updateCustomColor(index: number, value: string) {
-    setCustomColors(customColors.map((c, i) => (i === index ? value : c)));
-  }
+  const scale = listScaleFor(size);
+  const chipClass = (active: boolean) =>
+    `px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+      active ? "bg-indigo-600 text-white" : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
+    }`;
 
   return (
     <div className="max-w-2xl mx-auto space-y-4">
@@ -106,44 +94,16 @@ export function RouletteView() {
           <div className="px-3 pb-3 space-y-4 border-t border-zinc-800 pt-3">
             <div>
               <label className="text-zinc-400 text-xs uppercase tracking-wide block mb-1.5">
-                {t("roulette.personalizar.tema")}
+                {t("roulette.personalizar.layout")}
               </label>
               <div className="flex flex-wrap gap-2">
-                {THEME_KEYS.map((key) => {
-                  const swatches = key === "custom" ? customColors : WHEEL_THEMES[key];
-                  return (
-                    <button
-                      key={key}
-                      onClick={() => setTheme(key)}
-                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                        theme === key ? "bg-indigo-600 text-white" : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
-                      }`}
-                    >
-                      <span className="flex -space-x-0.5">
-                        {swatches.slice(0, 4).map((c, i) => (
-                          <span key={i} className="w-2.5 h-2.5 rounded-full border border-zinc-900" style={{ background: c }} />
-                        ))}
-                      </span>
-                      {t(`roulette.personalizar.tema.${key}`)}
-                    </button>
-                  );
-                })}
+                {LIST_LAYOUT_KEYS.map((key) => (
+                  <button key={key} onClick={() => setLayout(key)} className={chipClass(layout === key)}>
+                    {t(`roulette.personalizar.layout.${key}`)}
+                  </button>
+                ))}
               </div>
-
-              {theme === "custom" && (
-                <div className="flex flex-wrap gap-2 mt-2.5 bg-zinc-800/60 rounded-lg p-2.5">
-                  {customColors.map((c, i) => (
-                    <input
-                      key={i}
-                      type="color"
-                      value={c}
-                      onChange={(e) => updateCustomColor(i, e.target.value)}
-                      title={t("roulette.personalizar.corDaFatia", { n: i + 1 })}
-                      className="w-8 h-8 rounded-md border border-zinc-600 bg-transparent cursor-pointer p-0"
-                    />
-                  ))}
-                </div>
-              )}
+              <p className="text-zinc-500 text-xs mt-1.5">{t(`roulette.personalizar.layout.${layout}.descricao`)}</p>
             </div>
 
             <div>
@@ -151,36 +111,9 @@ export function RouletteView() {
                 {t("roulette.personalizar.tamanho")}
               </label>
               <div className="flex flex-wrap gap-2">
-                {WHEEL_SIZE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.key}
-                    onClick={() => setWheelSize(opt.key)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                      wheelSize === opt.key ? "bg-indigo-600 text-white" : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
-                    }`}
-                  >
+                {LIST_SIZE_OPTIONS.map((opt) => (
+                  <button key={opt.key} onClick={() => setSize(opt.key)} className={chipClass(size === opt.key)}>
                     {t(`roulette.personalizar.tamanho.${opt.key}`)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="text-zinc-400 text-xs uppercase tracking-wide block mb-1.5">
-                {t("roulette.personalizar.duracao")}
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {SPIN_DURATION_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.key}
-                    onClick={() => setDurationMs(opt.ms)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                      durationMs === opt.ms
-                        ? "bg-indigo-600 text-white"
-                        : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
-                    }`}
-                  >
-                    {t(`roulette.personalizar.duracao.${opt.key}`, { s: opt.ms / 1000 })}
                   </button>
                 ))}
               </div>
@@ -188,10 +121,14 @@ export function RouletteView() {
 
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-zinc-300 text-sm font-medium">{t("roulette.personalizar.mostrarNomesTitulo")}</p>
-                <p className="text-zinc-500 text-xs">{t("roulette.personalizar.mostrarNomesDescricao")}</p>
+                <p className="text-zinc-300 text-sm font-medium">{t("roulette.personalizar.destaqueTitulo")}</p>
+                <p className="text-zinc-500 text-xs">{t("roulette.personalizar.destaqueDescricao")}</p>
               </div>
-              <Toggle enabled={showLabels} onChange={setShowLabels} title={t("roulette.personalizar.mostrarNomesTitulo")} />
+              <Toggle
+                enabled={showWinnerCard}
+                onChange={setShowWinnerCard}
+                title={t("roulette.personalizar.destaqueTitulo")}
+              />
             </div>
 
             <div className="flex items-center justify-between gap-3">
@@ -250,27 +187,32 @@ export function RouletteView() {
         </button>
       </div>
 
-      {mode === "chat" ? (
+      {/* Both modes stay mounted (only the inactive one is hidden), so an open chat giveaway
+          keeps its countdown and participants while the streamer looks at the list tab. */}
+      <div className={mode === "chat" ? "" : "hidden"}>
         <ChatKeywordRoulette
+          active={mode === "chat"}
           sendToOverlay={sendToOverlay}
-          colors={colors}
-          durationMs={durationMs}
-          showLabels={showLabels}
+          layout={layout}
           scale={scale}
+          showWinnerCard={showWinnerCard}
           soundEnabled={soundEnabled}
           soundVolume={soundVolume}
+          entryMinutes={entryMinutes}
+          onEntryMinutesChange={setEntryMinutes}
         />
-      ) : (
+      </div>
+      <div className={mode === "lista" ? "" : "hidden"}>
         <GameListRoulette
+          active={mode === "lista"}
           sendToOverlay={sendToOverlay}
-          colors={colors}
-          durationMs={durationMs}
-          showLabels={showLabels}
+          layout={layout}
           scale={scale}
+          showWinnerCard={showWinnerCard}
           soundEnabled={soundEnabled}
           soundVolume={soundVolume}
         />
-      )}
+      </div>
     </div>
   );
 }

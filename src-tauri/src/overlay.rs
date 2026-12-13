@@ -22,8 +22,7 @@ const LOGO_PNG: &[u8] = include_bytes!("../icons/128x128.png");
 // to MP3 up front (see src-tauri/sounds/) rather than shipping the original and hoping playback
 // works.
 const ROULETTE_WINNER_SOUND: &[u8] = include_bytes!("../sounds/roulette-winner.mp3");
-// Plays while the wheel is spinning, cut off as soon as the winner reveal fires — it's longer
-// than any SPIN_DURATION_OPTIONS value (engine.ts), so it never plays to completion by design.
+// Plays (looped) while the draw list is scrolling, cut off as soon as the winner reveal fires.
 const ROULETTE_SPIN_SOUND: &[u8] = include_bytes!("../sounds/roulette-spin.mp3");
 
 pub type OverlayTx = broadcast::Sender<String>;
@@ -265,76 +264,99 @@ fn overlay_html(port: u16) -> String {
   }}
   .badge-status.active {{ background: rgba(99,102,241,0.18); border-color: rgba(99,102,241,0.4); color: #c7d2fe; }}
 
+  /* List draw ("Sorteio de lista" mockup) — same look as the dashboard's
+     src/components/roulette/RouletteList.module.css; keep the two in step. */
   #roulette {{
     display: none;
     position: relative;
-    /* No fixed width: .wheel-wrap is sized dynamically from the actual OBS canvas (often much
-       bigger than any width fixed here would allow), and its own `margin: 0 auto` centering only
-       works if this parent is at least as wide as it — a smaller fixed parent made the wheel
-       overflow flush-left instead of centered, since auto-margins collapse to 0 on overflow. */
-    text-align: center;
+    flex-direction: column;
+    align-items: stretch;
+    user-select: none;
   }}
-  #roulette.visible {{ display: block; }}
-  .wheel-wrap {{ position: relative; width: 240px; height: 240px; margin: 0 auto 16px; }}
-  .wheel-pointer {{
-    position: absolute; top: -15px; left: 50%; transform: translateX(-50%); z-index: 2;
-    width: 26px; height: 22px; filter: drop-shadow(0 3px 4px rgba(0,0,0,0.5));
+  #roulette.visible {{ display: inline-flex; }}
+  #roulette[data-layout="completa"] {{ width: 330px; }}
+  #roulette[data-layout="slim"] {{ width: 200px; }}
+  #roulette[data-layout="compacta"] {{ width: 440px; }}
+  .rl-header {{
+    position: relative; z-index: 2; align-self: flex-start; margin-bottom: -10px; padding: 2px; max-width: 100%;
+    background: linear-gradient(90deg, #a78bfa, #7c3aed);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+    filter: drop-shadow(0 0 8px rgba(124,58,237,0.6));
   }}
-  .wheel-disc {{
-    position: relative; overflow: hidden;
-    width: 240px; height: 240px; border-radius: 50%;
-    border: 8px solid #14121f; box-shadow: 0 0 0 2px rgba(167,139,250,0.55), 0 10px 30px rgba(0,0,0,0.5);
+  .rl-header-inner {{
+    display: flex; align-items: center; gap: 10px; padding: 7px 30px 7px 8px;
+    background: linear-gradient(180deg, #1d1640, #130e2b);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%);
   }}
-  .seg-label {{
-    position: absolute; top: 50%; left: 50%; height: 0;
-    display: flex; align-items: center; pointer-events: none;
-    transform-origin: 0 0; padding-left: 28px;
+  .rl-gift {{
+    width: 30px; height: 30px; flex-shrink: 0; border-radius: 7px;
+    display: flex; align-items: center; justify-content: center; color: #fff;
+    background: linear-gradient(160deg, #8b5cf6, #6d28d9);
   }}
-  .seg-label span {{
-    display: inline-block; max-width: 84px;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    color: #fff; font-weight: 800; font-size: 12px;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.65), 0 0 3px rgba(0,0,0,0.45);
+  .rl-title {{
+    color: #fff; font-weight: 800; font-size: 17px; letter-spacing: 0.02em; text-transform: uppercase;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }}
-  .wheel-hub {{ position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }}
-  .wheel-hub span {{
-    width: 46px; height: 46px; border-radius: 50%; background: #14121f;
-    border: 3px solid #a78bfa; box-shadow: 0 0 10px rgba(167,139,250,0.5);
+  #roulette[data-layout="slim"] .rl-header {{ max-width: calc(100% + 24px); }}
+  #roulette[data-layout="slim"] .rl-header-inner {{ gap: 7px; padding: 5px 22px 5px 6px; }}
+  #roulette[data-layout="slim"] .rl-gift {{ width: 24px; height: 24px; }}
+  #roulette[data-layout="slim"] .rl-title {{ font-size: 12.5px; }}
+  .rl-frame {{
+    position: relative; background: #120d26; border: 2px solid rgba(139,92,246,0.85); border-radius: 14px;
+    padding: 18px 14px 12px;
+    box-shadow: 0 0 18px rgba(124,58,237,0.45), inset 0 0 24px rgba(76,29,149,0.35);
   }}
-  .roulette-pill {{
-    display: inline-flex; align-items: center; gap: 7px;
-    background: #14121f; border: 1.5px solid rgba(167,139,250,0.5);
-    color: #e9d5ff; font-size: 12px; font-weight: 700;
-    padding: 7px 16px; border-radius: 999px;
+  #roulette[data-layout="compacta"] .rl-frame {{ padding: 14px 12px 10px; }}
+  .rl-viewport {{ position: relative; }}
+  .rl-strip {{ position: absolute; inset: 0; overflow: hidden; }}
+  .rl-row {{
+    position: absolute; left: 0; right: 0; padding: 0 16px;
+    display: flex; align-items: center;
+    border-radius: 7px; background: rgba(255,255,255,0.045); color: #dcd8f2;
+    font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }}
-  /* --rw-scale is set from JS as wheelPx/240 so the result card (crown/text/padding/border)
-     grows and shrinks together with however big the wheel itself ends up rendering — including
-     when the wheel is sized from the OBS canvas's own dimensions rather than a fixed px value.
-     --rw-scale-sqrt grows slower — used only for the winner name — so a long name doesn't
-     truncate more aggressively on a huge wheel than it would have on a small one. */
+  #roulette[data-layout="slim"] .rl-row {{ font-size: 13px; padding: 0 12px; }}
+  .rl-highlight {{
+    position: absolute; left: -6px; right: -6px; z-index: 1;
+    display: flex; align-items: center; justify-content: center; padding: 0 22px;
+    border-radius: 9px; border: 2px solid #a78bfa;
+    background: linear-gradient(90deg, #5b21b6, #7c3aed 50%, #5b21b6);
+    box-shadow: 0 0 22px rgba(139,92,246,0.75);
+    color: #fff; font-size: 21px; font-weight: 800; white-space: nowrap;
+  }}
+  #rl-center {{ overflow: hidden; text-overflow: ellipsis; }}
+  /* "Digite !sorteio no chat pra participar!" while an open giveaway has nobody yet. */
+  .rl-highlight.rl-empty {{ font-size: 15px; font-weight: 700; }}
+  #roulette[data-layout="slim"] .rl-highlight {{ font-size: 15px; padding: 0 14px; left: -4px; right: -4px; }}
+  #roulette[data-layout="compacta"] .rl-highlight {{ left: 0; right: 0; font-size: 24px; }}
+  .rl-arrow-l, .rl-arrow-r {{
+    position: absolute; top: 50%; width: 0; height: 0;
+    border-top: 14px solid transparent; border-bottom: 14px solid transparent;
+    filter: drop-shadow(0 0 4px rgba(167,139,250,0.9));
+  }}
+  .rl-arrow-l {{ left: -18px; transform: translateY(-50%); border-left: 16px solid #ece6ff; }}
+  .rl-arrow-r {{ right: -18px; transform: translateY(-50%); border-right: 16px solid #ece6ff; }}
+  #roulette[data-layout="slim"] .rl-arrow-l, #roulette[data-layout="slim"] .rl-arrow-r {{ border-top-width: 10px; border-bottom-width: 10px; }}
+  #roulette[data-layout="slim"] .rl-arrow-l {{ border-left-width: 11px; left: -13px; }}
+  #roulette[data-layout="slim"] .rl-arrow-r {{ border-right-width: 11px; right: -13px; }}
+  #roulette[data-layout="compacta"] .rl-arrow-l, #roulette[data-layout="compacta"] .rl-arrow-r {{ display: none; }}
+  .rl-footer {{
+    margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 9px 14px; border-radius: 999px; border: 2px solid rgba(139,92,246,0.8); background: #17112f;
+    color: #fff; font-weight: 800; font-size: 14px; letter-spacing: 0.03em; text-transform: uppercase;
+  }}
+  .rl-footer svg {{ color: #a78bfa; }}
+
+  /* Winner highlight card (mockup 4) — pops in centered over the list when it stops. The pop
+     runs once (its last keyframe holds via "both"), the glow loops while visible; both restart
+     cleanly on the next draw because display:none fully unmounts them. */
   #roulette-winner {{
-    --rw-scale: 1;
-    --rw-scale-sqrt: 1;
-    display: none;
-    position: absolute;
-    top: 50%; left: 50%;
-    z-index: 10;
-    width: max-content;
-    max-width: 135%;
-    min-width: 50%;
-    background: #14121f;
-    border: calc(2px * var(--rw-scale)) solid #a78bfa;
-    clip-path: polygon(
-      14px 0, calc(100% - 14px) 0, 100% 14px,
-      100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%,
-      0 calc(100% - 14px), 0 14px
-    );
-    padding: calc(16px * var(--rw-scale)) calc(22px * var(--rw-scale));
-    text-align: center;
+    display: none; position: absolute; top: 50%; left: 50%; z-index: 10;
+    width: max-content; min-width: 300px; max-width: 560px;
+    padding: 40px 26px 22px; text-align: center;
+    background: linear-gradient(180deg, #1d1540, #100b24);
+    border: 2px solid #8b5cf6; border-radius: 18px;
   }}
-  /* The reveal pop and the glow pulse are two separate animations on the same element: pop runs
-     once (its final keyframe holds the resting transform via "forwards"), glow loops forever
-     while visible. Both restart cleanly each spin because display:none fully unmounts them. */
   #roulette-winner.visible {{
     display: block;
     animation: rw-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both, rw-glow 1.8s ease-in-out 0.5s infinite;
@@ -343,31 +365,43 @@ fn overlay_html(port: u16) -> String {
     0% {{ transform: translate(-50%, -50%) scale(0.4); opacity: 0; }}
     100% {{ transform: translate(-50%, -50%) scale(1); opacity: 1; }}
   }}
+  /* The compact bar is a single line, so centered over it the card would hide it completely —
+     there it pops up above the bar instead. */
+  #roulette[data-layout="compacta"] #roulette-winner {{ top: auto; bottom: calc(100% + 34px); }}
+  #roulette[data-layout="compacta"] #roulette-winner.visible {{
+    animation: rw-pop-up 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both, rw-glow 1.8s ease-in-out 0.5s infinite;
+  }}
+  @keyframes rw-pop-up {{
+    0% {{ transform: translate(-50%, 30%) scale(0.4); opacity: 0; }}
+    100% {{ transform: translate(-50%, 0) scale(1); opacity: 1; }}
+  }}
   @keyframes rw-glow {{
-    0%, 100% {{ box-shadow: 0 0 calc(20px * var(--rw-scale)) rgba(167,139,250,0.35); }}
-    50% {{ box-shadow: 0 0 calc(46px * var(--rw-scale)) rgba(167,139,250,0.75); }}
+    0%, 100% {{ box-shadow: 0 0 22px rgba(139,92,246,0.45); }}
+    50% {{ box-shadow: 0 0 50px rgba(139,92,246,0.85); }}
   }}
-  #roulette-winner .crown {{
-    font-size: calc(20px * var(--rw-scale)); margin-bottom: calc(2px * var(--rw-scale));
-    display: inline-block; animation: rw-crown-bounce 1.1s ease-in-out 0.5s infinite;
+  .rw-crown {{
+    position: absolute; top: -28px; left: 50%; transform: translateX(-50%);
+    width: 56px; height: 56px; border-radius: 12px; border: 2px solid #c4b5fd;
+    display: flex; align-items: center; justify-content: center; color: #fff;
+    background: linear-gradient(160deg, #8b5cf6, #5b21b6);
+    box-shadow: 0 0 16px rgba(139,92,246,0.8);
   }}
+  .rw-crown svg {{ animation: rw-crown-bounce 1.1s ease-in-out 0.5s infinite; }}
   @keyframes rw-crown-bounce {{
     0%, 100% {{ transform: translateY(0) rotate(0deg); }}
-    50% {{ transform: translateY(-15%) rotate(-6deg); }}
+    50% {{ transform: translateY(-12%) rotate(-6deg); }}
   }}
-  #roulette-winner .tag {{
-    color: #c4b5fd; font-size: calc(11px * var(--rw-scale)); text-transform: uppercase; letter-spacing: 0.12em;
-    font-weight: 800; margin-bottom: calc(6px * var(--rw-scale));
+  #rw-tag {{
+    color: #a78bfa; font-size: 20px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+    margin-bottom: 12px;
   }}
-  #roulette-winner .label-row {{
-    display: flex; align-items: center; justify-content: center; gap: calc(10px * var(--rw-scale));
+  .rw-namebox {{
+    border: 2px solid #8b5cf6; border-radius: 12px; background: #0d0a1d; padding: 10px 30px;
+    box-shadow: inset 0 0 16px rgba(124,58,237,0.35);
   }}
-  #roulette-winner .label {{
-    color: #fff; font-size: calc(22px * var(--rw-scale-sqrt)); font-weight: 800; line-height: 1.2;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto;
-  }}
-  #roulette-winner .chevron {{
-    color: #a78bfa; font-size: calc(16px * var(--rw-scale)); font-weight: 800; flex-shrink: 0;
+  #roulette-winner-label {{
+    display: block; color: #fff; font-size: 44px; font-weight: 800; line-height: 1.15;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 480px;
   }}
   .confetti-piece {{
     position: absolute; top: 50%; left: 50%; width: 8px; height: 14px;
@@ -414,26 +448,31 @@ fn overlay_html(port: u16) -> String {
   </div>
 </div>
 
-<div id="roulette">
-  <div class="wheel-wrap" id="wheel-wrap">
-    <svg class="wheel-pointer" id="wheel-pointer" viewBox="0 0 26 22" fill="none">
-      <path d="M13 21 L2 2 L24 2 Z" stroke='#a78bfa' stroke-width="2.5" stroke-linejoin="round" fill='#170f2e'/>
-    </svg>
-    <div class="wheel-disc" id="wheel-disc"></div>
-    <div class="wheel-hub"><span id="wheel-hub-inner"></span></div>
-    <div id="roulette-winner">
-      <div class="crown">&#128081;</div>
-      <div class="tag">Resultado</div>
-      <div class="label-row">
-        <span class="chevron">&#10095;</span>
-        <span class="label" id="roulette-winner-label"></span>
-        <span class="chevron" style="transform:scaleX(-1)">&#10095;</span>
-      </div>
+<div id="roulette" data-layout="completa">
+  <div class="rl-header">
+    <div class="rl-header-inner">
+      <span class="rl-gift"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg></span>
+      <span class="rl-title" id="rl-title"></span>
     </div>
   </div>
-  <div class="roulette-pill" id="roulette-count">
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-    <span id="roulette-count-text"></span>
+  <div class="rl-frame">
+    <div class="rl-viewport" id="rl-viewport">
+      <div class="rl-strip" id="rl-strip"></div>
+      <div class="rl-highlight" id="rl-highlight">
+        <span class="rl-arrow-l"></span>
+        <span id="rl-center"></span>
+        <span class="rl-arrow-r"></span>
+      </div>
+    </div>
+    <div class="rl-footer" id="rl-footer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span id="rl-footer-text"></span>
+    </div>
+  </div>
+  <div id="roulette-winner">
+    <div class="rw-crown"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4z"/></svg></div>
+    <div id="rw-tag"></div>
+    <div class="rw-namebox"><span id="roulette-winner-label"></span></div>
   </div>
 </div>
 <script>
@@ -441,8 +480,7 @@ fn overlay_html(port: u16) -> String {
   var port = {port};
   var ws, retryTimer, stopped = false;
   var liveBadge = document.getElementById('live-badge');
-  var WHEEL_COLORS = ['#3987e5','#d95926','#199e70','#c98500','#d55181','#008300','#9085e9','#e66767','#17a2b8','#eab308','#a16207','#64748b'];
-  var roulette = {{ lastSpinId: 0, soundEnabled: true, soundVolume: 0.7 }};
+  var roulette = {{ lastSpinId: 0, soundEnabled: true, soundVolume: 0.7, raf: 0, revealTimer: null }};
   // ?view=poll or ?view=roulette lets each OBS Browser Source subscribe to just one panel —
   // add one Browser Source per URL to place/size the poll and the roulette independently.
   // No param (or any other value) keeps the combined behavior: whichever was broadcast last.
@@ -463,6 +501,7 @@ fn overlay_html(port: u16) -> String {
           document.getElementById('poll').classList.remove('visible');
           renderRoulette(payload.data);
         }} else if (payload.type === 'roulette_cleared') {{
+          cancelReel();
           stopSpinSound();
           document.getElementById('roulette').classList.remove('visible');
         }} else {{
@@ -477,139 +516,129 @@ fn overlay_html(port: u16) -> String {
     }};
   }}
 
-  // Mirrors the dashboard's RouletteWheel.tsx animation math exactly (same segment layout,
-  // same pointer-at-12-o'clock convention, same spinId-derived extra-turns) so the OBS overlay
-  // spins in visual lockstep with what the streamer sees on their own screen.
+  // ---- List draw — mirrors src/lib/roulette/engine.ts (LIST_LAYOUTS + reel math) and
+  // src/components/roulette/RouletteList.tsx line for line, so the OBS overlay scrolls and
+  // stops in lockstep with what the streamer sees on their own screen. ----
+  var LIST_LAYOUTS = {{
+    completa: {{ visibleRows: 11, rowPx: 46 }},
+    slim: {{ visibleRows: 5, rowPx: 34 }},
+    compacta: {{ visibleRows: 1, rowPx: 52 }}
+  }};
+  var ROW_GAP_PX = 8;
+  function mod(i, n) {{ return ((i % n) + n) % n; }}
+  function reelTravelRows(spinId, durationMs) {{ return Math.round((24 + 4 * (spinId % 3)) * (durationMs / 5000)); }}
+  function reelEase(t) {{ return 1 - Math.pow(1 - t, 4); }}
+  function reelPositionAt(t, winnerIndex, travel) {{
+    return winnerIndex - travel + travel * reelEase(Math.min(1, Math.max(0, t)));
+  }}
+  function reelBlurPx(t, travel, durationMs) {{
+    var rowsPerSec = travel * 4 * Math.pow(1 - Math.min(1, t), 3) / (durationMs / 1000);
+    return Math.min(4, rowsPerSec * 0.12);
+  }}
+
+  var reelRows = [];
+  function drawReel(entries, layout, p, blur) {{
+    var n = entries.length;
+    var half = (layout.visibleRows - 1) / 2;
+    var base = Math.floor(p);
+    for (var j = 0; j < reelRows.length; j++) {{
+      var index = base + (j - half - 1);
+      reelRows[j].style.top = ((index - p + half) * layout.rowPx + ROW_GAP_PX / 2) + 'px';
+      reelRows[j].textContent = n ? entries[mod(index, n)].label : '';
+    }}
+    document.getElementById('rl-strip').style.filter = blur > 0.15 ? 'blur(' + blur.toFixed(2) + 'px)' : '';
+    document.getElementById('rl-center').textContent = n ? entries[mod(Math.round(p), n)].label : '';
+  }}
+
+  function cancelReel() {{
+    if (roulette.raf) cancelAnimationFrame(roulette.raf);
+    if (roulette.revealTimer) clearTimeout(roulette.revealTimer);
+    roulette.raf = 0;
+    roulette.revealTimer = null;
+  }}
+
   function renderRoulette(d) {{
-    // The wheel is sized off the actual OBS canvas (window.innerHeight/innerWidth for this
-    // Browser Source), not a fixed pixel base — a fixed base always looks tiny on a real
-    // 1920x1080 source no matter what multiplier "Tamanho da roda" applies. "Padrão" fills
-    // about half the shorter viewport dimension, "Enorme" about three quarters; hub/pointer/
-    // label metrics all derive from the resulting wheelPx (not the raw scale) so they keep the
-    // same proportions as the 240px-base design at any size.
     // Carried on every payload (see RouletteSpinOptions in src/lib/roulette/overlay.ts) so
     // playSpinSound/playWinSound — fired later from their own timers, not from here — always use
-    // whatever the streamer last set in "Personalizar roleta" rather than a stale value.
+    // whatever the streamer last set in "Personalizar sorteio" rather than a stale value.
     roulette.soundEnabled = d.soundEnabled !== false;
     roulette.soundVolume = (typeof d.soundVolume === 'number' ? d.soundVolume : 70) / 100;
+    cancelReel();
 
-    var scale = (typeof d.scale === 'number' && d.scale > 0) ? d.scale : 1;
-    var viewportBasis = Math.min(window.innerHeight, window.innerWidth);
-    var wheelPx = Math.round(Math.min(viewportBasis * 0.95, viewportBasis * 0.5 * scale));
-    var hubPx = Math.round(wheelPx * (46 / 240));
-    var wrap = document.getElementById('wheel-wrap');
-    wrap.style.width = wheelPx + 'px';
-    wrap.style.height = wheelPx + 'px';
-    var pointer = document.getElementById('wheel-pointer');
-    pointer.style.top = -Math.round(wheelPx * (15 / 240)) + 'px';
-    pointer.style.width = Math.round(wheelPx * (26 / 240)) + 'px';
-    pointer.style.height = Math.round(wheelPx * (22 / 240)) + 'px';
-    document.getElementById('wheel-hub-inner').style.width = hubPx + 'px';
-    document.getElementById('wheel-hub-inner').style.height = hubPx + 'px';
-    var rwWinner = document.getElementById('roulette-winner');
-    rwWinner.style.setProperty('--rw-scale', wheelPx / 240);
-    rwWinner.style.setProperty('--rw-scale-sqrt', Math.sqrt(wheelPx / 240));
+    var layoutKey = LIST_LAYOUTS[d.layout] ? d.layout : 'completa';
+    var layout = LIST_LAYOUTS[layoutKey];
+    var root = document.getElementById('roulette');
+    root.setAttribute('data-layout', layoutKey);
+    // "Tamanho" scales the whole card as one unit, same as the dashboard's `zoom`.
+    root.style.zoom = (typeof d.scale === 'number' && d.scale > 0) ? d.scale : 1;
+    document.getElementById('rl-title').textContent = d.title || '';
+    document.getElementById('rl-footer-text').textContent = d.footerText || '';
 
     var entries = d.entries || [];
-    var total = 0;
-    for (var i = 0; i < entries.length; i++) {{ total += entries[i].weight; }}
-    if (total <= 0) total = 1;
+    var half = (layout.visibleRows - 1) / 2;
+    document.getElementById('rl-viewport').style.height = (layout.visibleRows * layout.rowPx) + 'px';
+    var highlight = document.getElementById('rl-highlight');
+    highlight.style.top = (half * layout.rowPx + 1) + 'px';
+    highlight.style.height = (layout.rowPx - 2) + 'px';
+    highlight.style.display = (entries.length || d.emptyText) ? 'flex' : 'none';
+    highlight.classList.toggle('rl-empty', !entries.length);
 
-    var wheelColors = (d.colors && d.colors.length) ? d.colors : WHEEL_COLORS;
-    var acc = 0, stops = [], segments = {{}};
-    entries.forEach(function(entry, i) {{
-      var start = acc / total * 360;
-      acc += entry.weight;
-      var end = acc / total * 360;
-      var color = wheelColors[i % wheelColors.length];
-      stops.push(color + ' ' + start + 'deg ' + end + 'deg');
-      segments[entry.id] = {{ start: start, end: end, label: entry.label }};
-    }});
-
-    var disc = document.getElementById('wheel-disc');
-    disc.style.width = wheelPx + 'px';
-    disc.style.height = wheelPx + 'px';
-    disc.style.background = stops.length ? 'conic-gradient(' + stops.join(', ') + ')' : '#27272a';
-
-    // Text on every slice, no matter how many entries — same reasoning as RouletteWheel.tsx:
-    // width is sized from actual available radius (not a flat scale multiply) so a bigger wheel
-    // fits meaningfully longer names, and font size also shrinks with entry count (not just
-    // wheel scale) since at N entries a slice is only 360/N degrees wide, i.e. roughly
-    // (2*pi*radius/N)px of arc at the label's radius — text taller than that visibly bleeds into
-    // the neighboring slice's color. The 0.62 factor leaves clearance for line-height/AA rather
-    // than sizing text to the exact geometric limit.
-    var labelsHtml = '';
-    if (d.showLabels !== false && entries.length > 0) {{
-      var labelPad = Math.round(hubPx / 2 + 4);
-      var labelMaxWidth = Math.max(40, Math.round(wheelPx / 2 - 5 - labelPad - 6));
-      var midRadius = labelPad + labelMaxWidth / 2;
-      var arcBoundFont = (2 * Math.PI * midRadius * 0.62) / entries.length;
-      var labelFont = Math.max(5, Math.min(Math.round(12 * Math.sqrt(scale)), Math.round(arcBoundFont)));
-      entries.forEach(function(entry) {{
-        var seg = segments[entry.id];
-        var mid = (seg.start + seg.end) / 2;
-        var wrapperRotation = mid - 90;
-        // Same fix as the dashboard's RouletteWheel.tsx: nothing counter-rotates the label
-        // glyphs, so the left half of the wheel would render them upside down without this
-        // extra 180deg turn on just the span (which flips it in place, not its position).
-        var normalized = ((wrapperRotation % 360) + 360) % 360;
-        var needsFlip = normalized > 90 && normalized < 270;
-        var spanTransform = needsFlip ? 'transform:rotate(180deg);' : '';
-        // The hub-clearance gap (padding-left) lives on this wrapper div, not the span — a
-        // span rotating 180deg around its own center only stays in place when that center IS
-        // the visual text's center, which padding on the span itself would throw off.
-        labelsHtml += '<div class="seg-label" style="transform:rotate(' + wrapperRotation + 'deg);padding-left:' + labelPad + 'px;">'
-          + '<span style="max-width:' + labelMaxWidth + 'px;font-size:' + labelFont + 'px;' + spanTransform + '">'
-          + esc(entry.label) + '</span></div>';
-      }});
+    var strip = document.getElementById('rl-strip');
+    strip.innerHTML = '';
+    reelRows = [];
+    for (var j = 0; j < layout.visibleRows + 2; j++) {{
+      var row = document.createElement('div');
+      row.className = 'rl-row';
+      row.style.height = (layout.rowPx - ROW_GAP_PX) + 'px';
+      strip.appendChild(row);
+      reelRows.push(row);
     }}
-    disc.innerHTML = labelsHtml;
 
     document.getElementById('roulette-winner').classList.remove('visible');
-    document.getElementById('roulette-count-text').textContent =
-      entries.length + ' participante' + (entries.length !== 1 ? 's' : '');
-    // spinId 0 means this is just a live "who/what's in the running" preview (see
-    // broadcastRoulettePreview in src/lib/roulette/overlay.ts) — the wheel spinning is its own
-    // "in progress" indicator, so the count pill only shows before that, and only for the
-    // chat-keyword draw (real viewers "participating") — the plain list draw sends
-    // showParticipantCount:false since its entries are just items.
-    var showCount = d.spinId === 0 && d.showParticipantCount === true;
-    document.getElementById('roulette-count').style.display = showCount ? 'inline-flex' : 'none';
+    var footer = document.getElementById('rl-footer');
+    function showFooter(on) {{ footer.style.display = (on && layoutKey === 'completa' && d.footerText) ? 'flex' : 'none'; }}
 
-    if (d.spinId !== roulette.lastSpinId) {{
+    var winnerIndex = -1;
+    for (var i = 0; i < entries.length; i++) {{ if (entries[i].id === d.winnerId) {{ winnerIndex = i; break; }} }}
+
+    // spinId 0 is a live "who/what's in the running" preview (see broadcastRoulettePreview in
+    // src/lib/roulette/overlay.ts) — it just rests on the first entry. A new spinId scrolls.
+    if (d.spinId > 0 && d.spinId !== roulette.lastSpinId && winnerIndex >= 0) {{
       roulette.lastSpinId = d.spinId;
-      var target = segments[d.winnerId];
-      if (target) {{
-        var midAngle = (target.start + target.end) / 2;
-        // Mirrors RouletteWheel.tsx's identical fix: scaled by durationMs (relative to the 5s
-        // default) so "Longo" actually spins more instead of the same rotation in slow motion.
-        var extraSpins = Math.round((5 + (d.spinId % 3)) * (d.durationMs / 5000));
-        var delta = (((360 - midAngle) % 360) + 360) % 360;
-        var finalRotation = delta + extraSpins * 360;
+      var travel = reelTravelRows(d.spinId, d.durationMs);
+      var start = performance.now();
+      showFooter(false);
+      drawReel(entries, layout, reelPositionAt(0, winnerIndex, travel), reelBlurPx(0, travel, d.durationMs));
+      var frame = function(now) {{
+        var t = Math.min(1, (now - start) / d.durationMs);
+        drawReel(entries, layout, reelPositionAt(t, winnerIndex, travel), reelBlurPx(t, travel, d.durationMs));
+        if (t < 1) roulette.raf = requestAnimationFrame(frame);
+      }};
+      roulette.raf = requestAnimationFrame(frame);
+      playSpinSound();
 
-        // Snap back to a fixed 0deg baseline before animating, rather than continuing from
-        // wherever the wheel last stopped. The dashboard (RouletteWheel.tsx) runs the identical
-        // sequence from the identical baseline, so the two land on the same rotation distance
-        // every time — accumulating from each side's own history is what let them drift apart.
-        disc.style.transition = 'none';
-        disc.style.transform = 'rotate(0deg)';
-        void disc.offsetHeight;
-        disc.style.transition = 'transform ' + d.durationMs + 'ms cubic-bezier(0.15, 0.65, 0.15, 1)';
-        disc.style.transform = 'rotate(' + finalRotation + 'deg)';
-        playSpinSound();
-
-        setTimeout(function() {{
-          stopSpinSound();
-          document.getElementById('roulette-count').style.display = 'none';
-          document.getElementById('roulette-winner-label').textContent = target.label;
+      // Same +100ms as RouletteList.tsx's onSpinEnd timer. Also snaps the reel onto the winner,
+      // in case OBS throttled animation frames while the source was hidden.
+      roulette.revealTimer = setTimeout(function() {{
+        if (roulette.raf) cancelAnimationFrame(roulette.raf);
+        drawReel(entries, layout, winnerIndex, 0);
+        stopSpinSound();
+        showFooter(true);
+        if (d.showWinnerCard !== false) {{
+          document.getElementById('rw-tag').textContent = d.winnerTag || '';
+          document.getElementById('roulette-winner-label').textContent = entries[winnerIndex].label;
           document.getElementById('roulette-winner').classList.add('visible');
-          burstConfetti(wrap);
-          playWinSound();
-        }}, d.durationMs + 100);
-      }}
+          burstConfetti(root);
+        }}
+        playWinSound();
+      }}, d.durationMs + 100);
+    }} else {{
+      drawReel(entries, layout, d.spinId > 0 && winnerIndex >= 0 ? winnerIndex : 0, 0);
+      if (!entries.length) document.getElementById('rl-center').textContent = d.emptyText || '';
+      showFooter(true);
     }}
 
-    document.getElementById('roulette').classList.add('visible');
+    root.classList.add('visible');
   }}
 
   function esc(s) {{
@@ -643,9 +672,9 @@ fn overlay_html(port: u16) -> String {
   // over the network — a game-show winner bell, converted to MP3 since the original AIFF isn't
   // reliably decodable by Chromium on Windows (what both WebView2 and OBS's CEF are built on).
   var WINNER_SOUND_SRC = 'data:audio/mpeg;base64,{winner_sound_b64}';
-  // Same embedding approach, played for the duration of the spin itself and cut off the instant
-  // the winner reveal fires (see spinSound.currentAudio below) — it's longer than any spin
-  // duration, so it's always interrupted rather than played to completion.
+  // Same embedding approach, played for the duration of the draw itself and cut off the instant
+  // the winner reveal fires (see spinSound.currentAudio below). Looped, since a draw can last
+  // up to 2 minutes — far longer than the clip.
   var SPIN_SOUND_SRC = 'data:audio/mpeg;base64,{spin_sound_b64}';
   var spinSound = {{ currentAudio: null }};
 
@@ -667,6 +696,7 @@ fn overlay_html(port: u16) -> String {
     try {{
       var audio = new Audio(SPIN_SOUND_SRC);
       audio.volume = roulette.soundVolume;
+      audio.loop = true;
       spinSound.currentAudio = audio;
       var p = audio.play();
       if (p && p.catch) p.catch(function() {{}});

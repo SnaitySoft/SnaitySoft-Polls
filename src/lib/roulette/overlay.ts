@@ -1,17 +1,22 @@
 import { usePollStore } from "@/store/usePollStore";
 import { nextOverlaySeq } from "@/lib/overlaySeq";
-import { RouletteEntry } from "./engine";
+import { RouletteEntry, ListLayoutKey } from "./engine";
 
 export interface RouletteSpinOptions {
   durationMs: number;
-  colors: readonly string[];
-  showLabels: boolean;
+  layout: ListLayoutKey;
   scale: number;
-  // The "N participantes" pill only makes sense for the chat-keyword draw (real viewers
-  // "participating") — the plain list draw's entries are just items, so it stays off there.
-  showParticipantCount: boolean;
+  // Shown under the list in the "completa" layout (e.g. "30 participantes" / "12 itens") —
+  // localized on the dashboard side, since the overlay page itself has no i18n.
+  footerText: string;
+  // Tag over the winner's name in the big "destaque do vencedor" card, also pre-localized.
+  winnerTag: string;
+  // Shown in the highlight while the list has no entries yet — e.g. "Digite !sorteio no chat
+  // pra participar!" during an open chat giveaway with nobody in it. Empty string hides it.
+  emptyText: string;
+  showWinnerCard: boolean;
   soundEnabled: boolean;
-  // 0-100, matches the "Personalizar roleta" slider — converted to the 0-1 range Audio.volume
+  // 0-100, matches the "Personalizar sorteio" slider — converted to the 0-1 range Audio.volume
   // expects on the overlay side (see overlay.rs's playSpinSound/playWinSound).
   soundVolume: number;
 }
@@ -32,13 +37,7 @@ function sendRouletteSpin(
         entries: entries.map((e) => ({ id: e.id, label: e.label, weight: e.weight })),
         winnerId,
         spinId,
-        durationMs: options.durationMs,
-        colors: options.colors,
-        showLabels: options.showLabels,
-        scale: options.scale,
-        showParticipantCount: options.showParticipantCount,
-        soundEnabled: options.soundEnabled,
-        soundVolume: options.soundVolume,
+        ...options,
       },
       seq: nextOverlaySeq(),
     })
@@ -48,9 +47,9 @@ function sendRouletteSpin(
 // Mirrors the dashboard's poll_update/poll_cleared broadcast pattern (see usePollStore's
 // startPoll/clearCurrentPoll) but bypasses the store since roulette state is UI-local — this
 // just reuses the same onOverlayUpdate → Tauri `update_overlay` → WS channel the poll already
-// broadcasts on, so the OBS overlay (src-tauri/src/overlay.rs) can render the spin live. The
-// colors/duration/showLabels are sent every time (not just configured once) so the overlay
-// always renders with the exact same "Personalizar roleta" choices as the dashboard.
+// broadcasts on, so the OBS overlay (src-tauri/src/overlay.rs) can render the draw live. The
+// layout/duration/size are sent every time (not just configured once) so the overlay always
+// renders with the exact same "Personalizar sorteio" choices as the dashboard.
 export function broadcastRouletteSpin(
   title: string,
   entries: RouletteEntry[],
@@ -61,10 +60,10 @@ export function broadcastRouletteSpin(
   sendRouletteSpin(title, entries, winnerId, spinId, options);
 }
 
-// Static "here's who/what's in the running" view of the wheel — spinId 0 and no winnerId means
-// neither renderer (RouletteWheel.tsx nor overlay.rs) ever treats it as a spin to animate, so
-// this just keeps the overlay's colors/entries/labels in sync with what's being set up, live,
-// while the streamer is still typing a keyword or pasting a list — before the first real spin.
+// Static "here's who/what's in the running" view of the list — spinId 0 and no winnerId means
+// neither renderer (RouletteList.tsx nor overlay.rs) ever treats it as a spin to animate, so
+// this just keeps the overlay's entries/layout in sync with what's being set up, live, while
+// the streamer is still typing a keyword or pasting a list — before the first real draw.
 export function broadcastRoulettePreview(title: string, entries: RouletteEntry[], options: RouletteSpinOptions) {
   sendRouletteSpin(title, entries, null, 0, options);
 }

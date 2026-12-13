@@ -34,7 +34,8 @@ function sendRouletteSpin(
       type: "roulette_spin",
       data: {
         title,
-        entries: entries.map((e) => ({ id: e.id, label: e.label, weight: e.weight })),
+        // platforms: the overlay draws each participant's brand mark(s) before the name
+        entries: entries.map((e) => ({ id: e.id, label: e.label, weight: e.weight, platforms: e.platforms })),
         winnerId,
         spinId,
         ...options,

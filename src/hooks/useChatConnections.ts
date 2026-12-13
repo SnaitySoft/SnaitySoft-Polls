@@ -290,14 +290,15 @@ export function useChatConnections(): ChatConnectionActions {
   }
 
   // Lets the giveaway (src/lib/chat/announcer.ts) post through these same bot connections.
-  useEffect(() => {
-    registerChatAnnouncer((message) => {
-      console.log("[announce]", message, { twitch: !!twitchRef.current, kick: !!kickRef.current });
-      twitchRef.current?.say(message);
-      kickRef.current?.say(message);
-    });
-    return () => registerChatAnnouncer(null);
-  }, []);
+  useEffect(
+    () =>
+      registerChatAnnouncer((message) => {
+        console.log("[announce]", message, { twitch: !!twitchRef.current, kick: !!kickRef.current });
+        twitchRef.current?.say(message);
+        kickRef.current?.say(message);
+      }),
+    []
+  );
 
   const announcedStartId = useRef<string | null>(null);
   useEffect(() => {

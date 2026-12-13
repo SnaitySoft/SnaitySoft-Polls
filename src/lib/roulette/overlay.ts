@@ -16,8 +16,8 @@ export interface RouletteSpinOptions {
   emptyText: string;
   showWinnerCard: boolean;
   soundEnabled: boolean;
-  // 0-100, matches the "Personalizar sorteio" slider — converted to the 0-1 range Audio.volume
-  // expects on the overlay side (see overlay.rs's playSpinSound/playWinSound).
+  // 0-100, matches the "Personalizar sorteio" slider — converted to the 0-1 gain the synthesized sounds
+  // use on the overlay side (see overlay.rs's playTick/playWinSound).
   soundVolume: number;
 }
 

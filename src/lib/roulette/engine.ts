@@ -88,7 +88,7 @@ export function formatCountdown(ms: number): string {
 
 export const DEFAULT_SOUND_ENABLED = true;
 // 0-100, mirrors how the overlay's Audio elements set their own `volume` (see overlay.rs's
-// playSpinSound/playWinSound) — kept as a percentage here since that's what the slider shows.
+// playTick/playWinSound) — kept as a percentage here since that's what the slider shows.
 export const DEFAULT_SOUND_VOLUME = 70;
 
 export interface RouletteEntry {

@@ -17,13 +17,8 @@ use tokio::sync::{broadcast, Mutex};
 use crate::oauth::{CallbackParams, OAuthCoordinator};
 
 const LOGO_PNG: &[u8] = include_bytes!("../icons/128x128.png");
-// AIFF (the file this was dropped in as) isn't reliably decodable by Chromium on Windows — the
-// exact engine both WebView2 (dashboard) and OBS's CEF (overlay) are built on — so it's converted
-// to MP3 up front (see src-tauri/sounds/) rather than shipping the original and hoping playback
-// works.
-const ROULETTE_WINNER_SOUND: &[u8] = include_bytes!("../sounds/roulette-winner.mp3");
-// Plays (looped) while the draw list is scrolling, cut off as soon as the winner reveal fires.
-const ROULETTE_SPIN_SOUND: &[u8] = include_bytes!("../sounds/roulette-spin.mp3");
+// The giveaway's sound effects are synthesized in the page itself (Web Audio — see playTick /
+// playWinSound in overlay_html), so there are no audio files to embed.
 
 pub type OverlayTx = broadcast::Sender<String>;
 
@@ -171,8 +166,6 @@ fn oauth_callback_page(ok: bool) -> Html<String> {
 
 fn overlay_html(port: u16) -> String {
     let logo_b64 = STANDARD.encode(LOGO_PNG);
-    let winner_sound_b64 = STANDARD.encode(ROULETTE_WINNER_SOUND);
-    let spin_sound_b64 = STANDARD.encode(ROULETTE_SPIN_SOUND);
     format!(
         r#"<!DOCTYPE html>
 <html lang="pt-BR">
@@ -428,9 +421,18 @@ fn overlay_html(port: u16) -> String {
     0% {{ transform: translate(-50%, -50%) rotate(0deg) scale(1); opacity: 1; }}
     100% {{ transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.5); opacity: 0; }}
   }}
+  /* Only shown when a normal browser tab blocks the giveaway sound (never in OBS). */
+  #sound-unlock {{
+    display: none; position: fixed; top: 12px; left: 12px; z-index: 50;
+    padding: 8px 14px; border-radius: 10px; cursor: pointer;
+    background: #7c3aed; color: #fff; font: 600 13px 'Segoe UI', system-ui, sans-serif;
+    box-shadow: 0 0 14px rgba(124,58,237,0.6);
+  }}
+  #sound-unlock.visible {{ display: block; }}
 </style>
 </head>
 <body>
+<div id="sound-unlock">🔊 Clique para ativar o som / Click to enable sound</div>
 <div id="poll">
   <div class="header">
     <img class="logo" src="data:image/png;base64,{logo_b64}" alt="" />
@@ -518,7 +520,7 @@ fn overlay_html(port: u16) -> String {
           renderRoulette(payload.data);
         }} else if (payload.type === 'roulette_cleared') {{
           cancelReel();
-          stopSpinSound();
+          cutSpinAudio();
           document.getElementById('roulette').classList.remove('visible');
         }} else {{
           document.getElementById('roulette').classList.remove('visible');
@@ -612,7 +614,7 @@ fn overlay_html(port: u16) -> String {
 
   function renderRoulette(d) {{
     // Carried on every payload (see RouletteSpinOptions in src/lib/roulette/overlay.ts) so
-    // playSpinSound/playWinSound — fired later from their own timers, not from here — always use
+    // playTick/playWinSound — fired later from their own timers, not from here — always use
     // whatever the streamer last set in "Personalizar sorteio" rather than a stale value.
     roulette.soundEnabled = d.soundEnabled !== false;
     roulette.soundVolume = (typeof d.soundVolume === 'number' ? d.soundVolume : 70) / 100;
@@ -668,14 +670,14 @@ fn overlay_html(port: u16) -> String {
         if (t < 1) roulette.raf = requestAnimationFrame(frame);
       }};
       roulette.raf = requestAnimationFrame(frame);
-      playSpinSound();
+      // ticks, whoosh and winner sound for the whole draw, on the audio clock
+      scheduleSpinAudio(travel, d.durationMs);
 
       // Same +100ms as RouletteList.tsx's onSpinEnd timer. Also snaps the reel onto the winner,
       // in case OBS throttled animation frames while the source was hidden.
       roulette.revealTimer = setTimeout(function() {{
         if (roulette.raf) cancelAnimationFrame(roulette.raf);
         drawReel(entries, layout, winnerIndex, 0);
-        stopSpinSound();
         showFooter(true);
         if (d.showWinnerCard !== false) {{
           document.getElementById('rw-tag').textContent = d.winnerTag || '';
@@ -685,7 +687,6 @@ fn overlay_html(port: u16) -> String {
           document.getElementById('roulette-winner').classList.add('visible');
           burstConfetti(root);
         }}
-        playWinSound();
       }}, d.durationMs + 100);
     }} else {{
       drawReel(entries, layout, d.spinId > 0 && winnerIndex >= 0 ? winnerIndex : 0, 0);
@@ -727,47 +728,267 @@ fn overlay_html(port: u16) -> String {
     }}
   }}
 
-  // Embedded as a data URI (see ROULETTE_WINNER_SOUND in overlay.rs) so there's nothing to fetch
-  // over the network — a game-show winner bell, converted to MP3 since the original AIFF isn't
-  // reliably decodable by Chromium on Windows (what both WebView2 and OBS's CEF are built on).
-  var WINNER_SOUND_SRC = 'data:audio/mpeg;base64,{winner_sound_b64}';
-  // Same embedding approach, played for the duration of the draw itself and cut off the instant
-  // the winner reveal fires (see spinSound.currentAudio below). Looped, since a draw can last
-  // up to 2 minutes — far longer than the clip.
-  var SPIN_SOUND_SRC = 'data:audio/mpeg;base64,{spin_sound_b64}';
-  var spinSound = {{ currentAudio: null }};
+  // ---- Sound effects, synthesized with the Web Audio API (no audio files) ----
+  // Reel: a short "tick" every time a name crosses the highlight bar, so the ticks slow down
+  // with the reel itself, over a soft whoosh that follows the scroll speed. Winner: a low impact,
+  // a rising arpeggio into a held major chord, and a few sparkles on top.
+  //
+  // The reel's motion is a fixed curve (reelPositionAt), so the whole draw's audio — every tick
+  // at the exact moment its name reaches the bar, the whoosh and the winner sound at the reveal —
+  // is rendered up front with an OfflineAudioContext, turned into a WAV and played through an
+  // <audio> element. Two reasons for not playing it on a live AudioContext:
+  //  - browsers only start a live AudioContext after a click/key on that page, which never
+  //    happens in an overlay tab; <audio> follows the media autoplay rules instead (the ones the
+  //    old MP3 sounds relied on), and OBS's browser source allows it either way;
+  //  - one pre-rendered track keeps playing in sync even when the browser pauses animation
+  //    frames and throttles timers (window covered, background tab).
+  var sfx = {{ token: null, audio: null, url: null, startedAt: 0 }};
 
-  // Browsers/OBS's embedded CEF can block audio until a user gesture; this is best-effort and
-  // silently no-ops if playback is rejected.
-  function playWinSound() {{
-    if (!roulette.soundEnabled) return;
+  // Quick attack, exponential decay.
+  function envelope(param, t0, peak, attack, decay) {{
+    param.setValueAtTime(0.0001, t0);
+    param.exponentialRampToValueAtTime(peak, t0 + attack);
+    param.exponentialRampToValueAtTime(0.0001, t0 + attack + decay);
+  }}
+
+  function makeNoise(ctx) {{
+    var len = ctx.sampleRate;
+    var buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    var data = buffer.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    return buffer;
+  }}
+
+  // speed: rows per second — fast ticks are a touch brighter, like a reel winding down.
+  function playTick(ctx, out, noise, at, speed) {{
+    var k = Math.min(1, speed / 16);
+    var level = ctx.createGain();
+    level.gain.value = 0.5;
+    level.connect(out);
+
+    var body = ctx.createOscillator();
+    body.type = 'triangle';
+    body.frequency.setValueAtTime(1300 + 500 * k + Math.random() * 60, at);
+    body.frequency.exponentialRampToValueAtTime(650, at + 0.04);
+    var bodyGain = ctx.createGain();
+    envelope(bodyGain.gain, at, 0.55, 0.002, 0.05);
+    body.connect(bodyGain);
+    bodyGain.connect(level);
+    body.start(at);
+    body.stop(at + 0.07);
+
+    var click = ctx.createBufferSource();
+    click.buffer = noise;
+    var band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 3600;
+    band.Q.value = 1.4;
+    var clickGain = ctx.createGain();
+    envelope(clickGain.gain, at, 0.4, 0.001, 0.022);
+    click.connect(band);
+    band.connect(clickGain);
+    clickGain.connect(level);
+    click.start(at, Math.random() * 0.5, 0.04);
+  }}
+
+  // Noise through a band-pass whose level and brightness follow the reel's speed over the draw.
+  function playWhoosh(ctx, out, noise, start, durationSec, speedAt) {{
+    var src = ctx.createBufferSource();
+    src.buffer = noise;
+    src.loop = true;
+    var band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 0.8;
+    var gain = ctx.createGain();
+    var steps = 40;
+    var levels = new Float32Array(steps + 1);
+    var freqs = new Float32Array(steps + 1);
+    for (var i = 0; i <= steps; i++) {{
+      var k = Math.min(1, speedAt(i / steps) / 16);
+      levels[i] = 0.16 * k;
+      freqs[i] = 350 + 1500 * k;
+    }}
+    levels[steps] = 0;
+    gain.gain.value = 0;
+    gain.gain.setValueCurveAtTime(levels, start, durationSec);
+    band.frequency.setValueCurveAtTime(freqs, start, durationSec);
+    src.connect(band);
+    band.connect(gain);
+    gain.connect(out);
+    src.start(start);
+    src.stop(start + durationSec + 0.05);
+  }}
+
+  function playWinSound(ctx, out, t) {{
+    var level = ctx.createGain();
+    level.gain.value = 0.45;
+    level.connect(out);
+
+    // A short feedback delay for a bit of room around the chord.
+    var delay = ctx.createDelay();
+    delay.delayTime.value = 0.14;
+    var feedback = ctx.createGain();
+    feedback.gain.value = 0.3;
+    var wet = ctx.createGain();
+    wet.gain.value = 0.3;
+    delay.connect(feedback);
+    feedback.connect(delay);
+    delay.connect(wet);
+    wet.connect(level);
+
+    function voice(freq, start, dur, type, peak) {{
+      var osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = freq;
+      var g = ctx.createGain();
+      envelope(g.gain, start, peak, 0.012, dur);
+      osc.connect(g);
+      g.connect(level);
+      g.connect(delay);
+      osc.start(start);
+      osc.stop(start + dur + 0.05);
+    }}
+
+    // Impact: a sine thump dropping in pitch, as the reel lands.
+    var thump = ctx.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(160, t);
+    thump.frequency.exponentialRampToValueAtTime(45, t + 0.35);
+    var thumpGain = ctx.createGain();
+    envelope(thumpGain.gain, t, 1, 0.005, 0.4);
+    thump.connect(thumpGain);
+    thumpGain.connect(level);
+    thump.start(t);
+    thump.stop(t + 0.5);
+
+    // Rising arpeggio C5 E5 G5 C6.
+    var notes = [523.25, 659.25, 783.99, 1046.5];
+    for (var i = 0; i < notes.length; i++) {{
+      var at = t + 0.05 + i * 0.075;
+      voice(notes[i], at, 0.28, 'triangle', 0.4);
+      voice(notes[i] * 2, at, 0.16, 'square', 0.03);
+    }}
+
+    // Held C major chord, each note doubled slightly detuned for width, with C4 underneath.
+    var chordAt = t + 0.05 + notes.length * 0.075;
+    for (var j = 0; j < notes.length; j++) {{
+      voice(notes[j], chordAt, 1.5, 'triangle', 0.2);
+      voice(notes[j] * 1.004, chordAt, 1.5, 'sine', 0.12);
+    }}
+    voice(261.63, chordAt, 1.3, 'sine', 0.3);
+
+    // Sparkles: high notes from the C major pentatonic.
+    var sparkle = [2093, 2349.3, 2637, 3136, 3520];
+    for (var m = 0; m < 8; m++) {{
+      var note = sparkle[Math.floor(Math.random() * sparkle.length)];
+      voice(note, chordAt + 0.05 + m * 0.085 + Math.random() * 0.04, 0.2, 'sine', 0.08);
+    }}
+  }}
+
+  // 16-bit mono PCM WAV.
+  function encodeWav(buffer) {{
+    var data = buffer.getChannelData(0);
+    var n = data.length;
+    var view = new DataView(new ArrayBuffer(44 + n * 2));
+    function text(offset, s) {{ for (var i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i)); }}
+    text(0, 'RIFF');
+    view.setUint32(4, 36 + n * 2, true);
+    text(8, 'WAVE');
+    text(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, buffer.sampleRate, true);
+    view.setUint32(28, buffer.sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    text(36, 'data');
+    view.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) {{
+      var v = Math.max(-1, Math.min(1, data[i]));
+      view.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+    }}
+    return new Blob([view], {{ type: 'audio/wav' }});
+  }}
+
+  // Stops the current draw's audio (overlay cleared, or a new draw replacing it).
+  function cutSpinAudio() {{
+    sfx.token = null;
+    if (sfx.audio) {{
+      try {{ sfx.audio.pause(); }} catch (ex) {{}}
+      sfx.audio = null;
+    }}
+    if (sfx.url) {{
+      URL.revokeObjectURL(sfx.url);
+      sfx.url = null;
+    }}
+  }}
+
+  // Renders and plays the whole draw's audio. The reel sits on row round(p) and p moves from
+  // winnerIndex - travel to winnerIndex along travel * reelEase(t), so a new name reaches the bar
+  // each time travel * reelEase(t) passes k - 0.5 — inverting easeOutQuart gives those times.
+  // The winner sound lands with the reveal (+100ms, same as the card).
+  function scheduleSpinAudio(travel, durationMs) {{
+    cutSpinAudio();
+    if (!roulette.soundEnabled || roulette.soundVolume <= 0) return;
+    var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OAC) return;
+    var token = {{}};
+    sfx.token = token;
+    var startedAt = performance.now();
+    sfx.startedAt = startedAt;
+    var lead = 0.03;
+    var dur = durationMs / 1000;
+    var rate = 44100;
+    var ctx;
     try {{
-      var audio = new Audio(WINNER_SOUND_SRC);
+      ctx = new OAC(1, Math.ceil((lead + dur + 0.1 + 2.3) * rate), rate);
+      var bus = ctx.createDynamicsCompressor();
+      bus.threshold.value = -10;
+      bus.ratio.value = 6;
+      bus.connect(ctx.destination);
+      var noise = makeNoise(ctx);
+      var speedAt = function(t) {{ return travel * 4 * Math.pow(1 - t, 3) / dur; }};
+      for (var k = 1; k <= travel; k++) {{
+        var t = 1 - Math.pow(1 - (k - 0.5) / travel, 0.25);
+        playTick(ctx, bus, noise, lead + t * dur, speedAt(t));
+      }}
+      playWhoosh(ctx, bus, noise, lead, dur, speedAt);
+      playWinSound(ctx, bus, lead + dur + 0.1);
+    }} catch (ex) {{ return; }}
+
+    ctx.startRendering().then(function(rendered) {{
+      if (sfx.token !== token) return; // cleared or replaced while rendering
+      var url = URL.createObjectURL(encodeWav(rendered));
+      var audio = new Audio(url);
       audio.volume = roulette.soundVolume;
+      // Rendering takes a moment — start the track that far in, so it stays on the reel.
+      var elapsed = (performance.now() - startedAt) / 1000;
+      if (elapsed > 0.02) {{ try {{ audio.currentTime = elapsed; }} catch (ex) {{}} }}
+      sfx.audio = audio;
+      sfx.url = url;
+      var p = audio.play();
+      if (p && p.catch) {{
+        p.catch(function(err) {{
+          // The browser wants a click on this page first — offer one (OBS never gets here).
+          if (err && err.name === 'NotAllowedError') document.getElementById('sound-unlock').classList.add('visible');
+        }});
+      }}
+    }}).catch(function() {{}});
+  }}
+
+  // One click on the page lets this tab play sound from then on; also resumes the current draw's
+  // audio at the right point if one is still running.
+  document.getElementById('sound-unlock').addEventListener('click', function() {{
+    this.classList.remove('visible');
+    var audio = sfx.audio;
+    var at = (performance.now() - sfx.startedAt) / 1000;
+    if (audio && !audio.ended && (!audio.duration || at < audio.duration)) {{
+      try {{ audio.currentTime = at; }} catch (ex) {{}}
       var p = audio.play();
       if (p && p.catch) p.catch(function() {{}});
-    }} catch (ex) {{}}
-  }}
-
-  function playSpinSound() {{
-    stopSpinSound();
-    if (!roulette.soundEnabled) return;
-    try {{
-      var audio = new Audio(SPIN_SOUND_SRC);
-      audio.volume = roulette.soundVolume;
-      audio.loop = true;
-      spinSound.currentAudio = audio;
-      var p = audio.play();
-      if (p && p.catch) p.catch(function() {{}});
-    }} catch (ex) {{}}
-  }}
-
-  function stopSpinSound() {{
-    var audio = spinSound.currentAudio;
-    if (!audio) return;
-    try {{ audio.pause(); }} catch (ex) {{}}
-    spinSound.currentAudio = null;
-  }}
+    }}
+  }});
 
   function render(payload) {{
     var d = payload.data;
@@ -830,7 +1051,5 @@ fn overlay_html(port: u16) -> String {
 </html>"#,
         port = port,
         logo_b64 = logo_b64,
-        winner_sound_b64 = winner_sound_b64,
-        spin_sound_b64 = spin_sound_b64,
     )
 }

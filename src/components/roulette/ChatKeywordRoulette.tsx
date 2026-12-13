@@ -17,7 +17,6 @@ import {
   pickWeightedWinner,
   RouletteEntry,
   ListLayoutKey,
-  SPIN_DURATION_MS,
   ENTRY_MINUTE_OPTIONS,
   MIN_ENTRY_MINUTES,
   MAX_ENTRY_MINUTES,
@@ -48,6 +47,7 @@ interface ChatKeywordRouletteProps {
   showWinnerCard: boolean;
   soundEnabled: boolean;
   soundVolume: number;
+  spinDurationMs: number; // reel animation length ("Duração da animação")
   entryMinutes: number;
   onEntryMinutesChange: (minutes: number) => void;
   onePerPerson: boolean;
@@ -66,6 +66,7 @@ export function ChatKeywordRoulette({
   showWinnerCard,
   soundEnabled,
   soundVolume,
+  spinDurationMs,
   entryMinutes,
   onEntryMinutesChange,
   onePerPerson,
@@ -113,7 +114,7 @@ export function ChatKeywordRoulette({
     phase === "open" ? `${countText(eligible.length)} · ${formatCountdown(remainingMs)}` : countText(displayEntries.length);
   const emptyText = phase === "open" ? t("roulette.chat.digiteNoChat", { keyword: trimmedKeyword }) : "";
   const overlayOptions = (): RouletteSpinOptions => ({
-    durationMs: SPIN_DURATION_MS,
+    durationMs: spinDurationMs,
     layout,
     scale,
     footerText,
@@ -441,7 +442,7 @@ export function ChatKeywordRoulette({
             title={overlayTitle}
             footerText={footerText}
             layout={layout}
-            durationMs={SPIN_DURATION_MS}
+            durationMs={spinDurationMs}
             scale={scale}
           />
         </div>

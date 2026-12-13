@@ -15,7 +15,6 @@ import {
   pickWeightedWinner,
   RouletteEntry,
   ListLayoutKey,
-  SPIN_DURATION_MS,
 } from "@/lib/roulette/engine";
 import {
   broadcastRouletteSpin,
@@ -32,6 +31,7 @@ interface GameListRouletteProps {
   showWinnerCard: boolean;
   soundEnabled: boolean;
   soundVolume: number;
+  spinDurationMs: number; // reel animation length ("Duração da animação")
   customTitle: string;
   onCustomTitleChange: (title: string) => void;
 }
@@ -44,6 +44,7 @@ export function GameListRoulette({
   showWinnerCard,
   soundEnabled,
   soundVolume,
+  spinDurationMs,
   customTitle,
   onCustomTitleChange,
 }: GameListRouletteProps) {
@@ -68,7 +69,7 @@ export function GameListRoulette({
   const overlayTitle = customTitle.trim() || defaultTitle;
   const footerFor = (count: number) => (count > 0 ? t("roulette.lista.itensContagem", { n: count }) : "");
   const overlayOptionsFor = (count: number): RouletteSpinOptions => ({
-    durationMs: SPIN_DURATION_MS,
+    durationMs: spinDurationMs,
     layout,
     scale,
     footerText: footerFor(count),
@@ -212,7 +213,7 @@ export function GameListRoulette({
           title={overlayTitle}
           footerText={footerFor(displayEntries.length)}
           layout={layout}
-          durationMs={SPIN_DURATION_MS}
+          durationMs={spinDurationMs}
           scale={scale}
         />
       </div>

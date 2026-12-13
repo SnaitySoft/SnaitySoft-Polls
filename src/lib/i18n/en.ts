@@ -126,6 +126,8 @@ export const en: Record<TranslationKey, string> = {
   "roulette.personalizar.tamanho.padrao": "Default",
   "roulette.personalizar.tamanho.grande": "Large",
   "roulette.personalizar.tamanho.enorme": "Huge",
+  "roulette.personalizar.duracao": "Animation length",
+  "roulette.personalizar.duracaoDica": "How long the list spins before stopping on the winner ({min}–{max}s). Longer = more suspense; the ticks and the winner sound follow along.",
   "roulette.personalizar.somTitulo": "Sound effects",
   "roulette.personalizar.somDescricao": "Plays a sound while the list scrolls and another when the winner is revealed, on the OBS overlay.",
   "roulette.personalizar.volume": "Volume",

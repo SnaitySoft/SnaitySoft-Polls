@@ -125,6 +125,8 @@ export const pt = {
   "roulette.personalizar.tamanho.padrao": "Padrão",
   "roulette.personalizar.tamanho.grande": "Grande",
   "roulette.personalizar.tamanho.enorme": "Enorme",
+  "roulette.personalizar.duracao": "Duração da animação",
+  "roulette.personalizar.duracaoDica": "Quanto tempo a lista gira até parar no vencedor ({min}–{max}s). Mais tempo = mais suspense; os tics e o som do vencedor acompanham.",
   "roulette.personalizar.somTitulo": "Efeitos sonoros",
   "roulette.personalizar.somDescricao": "Toca um som enquanto a lista rola e outro ao revelar o vencedor, no overlay do OBS.",
   "roulette.personalizar.volume": "Volume",

@@ -11,6 +11,8 @@ import {
   LIST_LAYOUTS,
   LIST_SIZE_OPTIONS,
   clampEntryMinutes,
+  DEFAULT_SPIN_SECONDS,
+  clampSpinSeconds,
   DEFAULT_CHAT_WEIGHT_RULES,
   SUBSCRIBER_MULTIPLIER_OPTIONS,
 } from "@/lib/roulette/engine";
@@ -21,6 +23,7 @@ interface StoredCustomization {
   layout: ListLayoutKey;
   size: ListSizeKey;
   entryMinutes: number;
+  spinSeconds: number; // reel animation length
   showWinnerCard: boolean;
   soundEnabled: boolean;
   soundVolume: number;
@@ -39,6 +42,7 @@ const DEFAULTS: StoredCustomization = {
   layout: DEFAULT_LIST_LAYOUT,
   size: DEFAULT_LIST_SIZE,
   entryMinutes: DEFAULT_ENTRY_MINUTES,
+  spinSeconds: DEFAULT_SPIN_SECONDS,
   showWinnerCard: DEFAULT_SHOW_WINNER_CARD,
   soundEnabled: DEFAULT_SOUND_ENABLED,
   soundVolume: DEFAULT_SOUND_VOLUME,
@@ -69,6 +73,8 @@ function readStored(): StoredCustomization {
       size: isValidSize(size) ? size : DEFAULTS.size,
       entryMinutes:
         typeof parsed.entryMinutes === "number" ? clampEntryMinutes(parsed.entryMinutes) : DEFAULTS.entryMinutes,
+      spinSeconds:
+        typeof parsed.spinSeconds === "number" ? clampSpinSeconds(parsed.spinSeconds) : DEFAULTS.spinSeconds,
       showWinnerCard:
         typeof parsed.showWinnerCard === "boolean" ? parsed.showWinnerCard : DEFAULTS.showWinnerCard,
       soundEnabled: typeof parsed.soundEnabled === "boolean" ? parsed.soundEnabled : DEFAULTS.soundEnabled,
@@ -128,6 +134,7 @@ const setters = {
   setLayout: setter("layout"),
   setSize: setter("size"),
   setEntryMinutes: setter("entryMinutes"),
+  setSpinSeconds: setter("spinSeconds"),
   setShowWinnerCard: setter("showWinnerCard"),
   setSoundEnabled: setter("soundEnabled"),
   setSoundVolume: setter("soundVolume"),

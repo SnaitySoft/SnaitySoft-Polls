@@ -63,10 +63,18 @@ export function mod(i: number, n: number): number {
   return ((i % n) + n) % n;
 }
 
-// How long the list scrolls before stopping on the winner. Fixed: the "wait" part of a chat
-// giveaway is the entry period (minutes, below), not the animation. Carried in each broadcast
-// payload so the OBS overlay always animates for exactly the same time as the dashboard.
-export const SPIN_DURATION_MS = 8000;
+// How long the list scrolls before stopping on the winner ("Duração da animação" in Personalizar).
+// Carried in each broadcast payload so the OBS overlay — reel, ticks and winner sound — runs for
+// exactly the same time as the dashboard. The distance scrolled grows with it (reelTravelRows),
+// so a longer draw keeps the same speed and just builds more suspense.
+export const SPIN_SECONDS_OPTIONS = [5, 8, 12, 20] as const;
+export const DEFAULT_SPIN_SECONDS = 8;
+export const MIN_SPIN_SECONDS = 3;
+export const MAX_SPIN_SECONDS = 30;
+
+export function clampSpinSeconds(sec: number): number {
+  return Math.min(MAX_SPIN_SECONDS, Math.max(MIN_SPIN_SECONDS, Math.round(sec)));
+}
 
 // Chat giveaway entry period: how long chat can join by typing the keyword before the draw
 // runs on its own. Presets plus a free "Personalizado" field, in minutes.

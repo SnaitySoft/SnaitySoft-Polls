@@ -7,7 +7,15 @@ import { useTranslation } from "@/lib/i18n/useTranslation";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { Toggle } from "@/components/ui/Toggle";
 import { useRouletteCustomization } from "@/hooks/useRouletteCustomization";
-import { LIST_SIZE_OPTIONS, LIST_LAYOUT_KEYS, listScaleFor } from "@/lib/roulette/engine";
+import {
+  LIST_SIZE_OPTIONS,
+  LIST_LAYOUT_KEYS,
+  listScaleFor,
+  SPIN_SECONDS_OPTIONS,
+  MIN_SPIN_SECONDS,
+  MAX_SPIN_SECONDS,
+  clampSpinSeconds,
+} from "@/lib/roulette/engine";
 import { ChatKeywordRoulette } from "./ChatKeywordRoulette";
 import { GameListRoulette } from "./GameListRoulette";
 import { GiveawayHistory } from "./GiveawayHistory";
@@ -27,6 +35,8 @@ export function RouletteView() {
     setSize,
     entryMinutes,
     setEntryMinutes,
+    spinSeconds,
+    setSpinSeconds,
     showWinnerCard,
     setShowWinnerCard,
     soundEnabled,
@@ -51,6 +61,15 @@ export function RouletteView() {
 
   const overlayUrl = `http://localhost:${port}/?view=roulette`;
   const scale = listScaleFor(size);
+  const spinDurationMs = spinSeconds * 1000;
+  const isPresetSeconds = (SPIN_SECONDS_OPTIONS as readonly number[]).includes(spinSeconds);
+  // Custom seconds field: the draft while typing, otherwise the saved value.
+  const [secondsDraft, setSecondsDraft] = useState<string | null>(null);
+  const secondsText = secondsDraft ?? String(spinSeconds);
+  const commitSeconds = () => {
+    setSpinSeconds(clampSpinSeconds(Number(secondsText) || spinSeconds));
+    setSecondsDraft(null);
+  };
   const chipClass = (active: boolean) =>
     `px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
       active ? "bg-indigo-600 text-white" : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
@@ -126,6 +145,51 @@ export function RouletteView() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div>
+              <label className="text-zinc-400 text-xs uppercase tracking-wide block mb-1.5">
+                {t("roulette.personalizar.duracao")}
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                {SPIN_SECONDS_OPTIONS.map((sec) => (
+                  <button
+                    key={sec}
+                    onClick={() => {
+                      setSpinSeconds(sec);
+                      setSecondsDraft(null);
+                    }}
+                    className={chipClass(spinSeconds === sec)}
+                  >
+                    {sec}s
+                  </button>
+                ))}
+                <label
+                  className={`flex items-center gap-1.5 pl-2.5 pr-2 py-1 rounded-lg text-xs font-medium ${
+                    isPresetSeconds ? "bg-zinc-800 text-zinc-400" : "bg-indigo-600 text-white"
+                  }`}
+                >
+                  {t("roulette.chat.personalizado")}
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={MIN_SPIN_SECONDS}
+                    max={MAX_SPIN_SECONDS}
+                    value={secondsText}
+                    onChange={(e) => {
+                      setSecondsDraft(e.target.value);
+                      const sec = Number(e.target.value);
+                      if (Number.isInteger(sec) && sec >= MIN_SPIN_SECONDS && sec <= MAX_SPIN_SECONDS) setSpinSeconds(sec);
+                    }}
+                    onBlur={commitSeconds}
+                    className="w-14 bg-zinc-900/70 border border-zinc-600 rounded px-1.5 py-0.5 text-white text-xs tabular-nums focus:outline-none focus:border-indigo-400"
+                  />
+                  <span>s</span>
+                </label>
+              </div>
+              <p className="text-zinc-500 text-xs mt-1.5">
+                {t("roulette.personalizar.duracaoDica", { min: MIN_SPIN_SECONDS, max: MAX_SPIN_SECONDS })}
+              </p>
             </div>
 
             <div className="flex items-center justify-between gap-3">
@@ -207,6 +271,7 @@ export function RouletteView() {
           showWinnerCard={showWinnerCard}
           soundEnabled={soundEnabled}
           soundVolume={soundVolume}
+          spinDurationMs={spinDurationMs}
           entryMinutes={entryMinutes}
           onEntryMinutesChange={setEntryMinutes}
           onePerPerson={onePerPerson}
@@ -226,6 +291,7 @@ export function RouletteView() {
           showWinnerCard={showWinnerCard}
           soundEnabled={soundEnabled}
           soundVolume={soundVolume}
+          spinDurationMs={spinDurationMs}
           customTitle={listTitle}
           onCustomTitleChange={setListTitle}
         />

@@ -85,6 +85,7 @@ export const en: Record<TranslationKey, string> = {
   "roulette.participanteSingular": "participant",
   "roulette.participantePlural": "participants",
   "roulette.pesoAbrev": "{n}x",
+  "roulette.tituloOverlay": "Overlay title",
   "roulette.resetarSorteio": "Reset draw",
   "roulette.limparOverlay": "Clear overlay",
   "roulette.limparOverlayTitle": "Hide the giveaway from the overlay (OBS)",

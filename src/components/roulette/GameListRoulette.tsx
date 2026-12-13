@@ -6,6 +6,7 @@ import { useTranslation } from "@/lib/i18n/useTranslation";
 import { Toggle } from "@/components/ui/Toggle";
 import { announceInChat } from "@/lib/chat/announcer";
 import { RouletteList } from "./RouletteList";
+import { OverlayTitleField } from "./OverlayTitleField";
 import {
   buildEntriesFromList,
   pickWeightedWinner,
@@ -28,6 +29,8 @@ interface GameListRouletteProps {
   showWinnerCard: boolean;
   soundEnabled: boolean;
   soundVolume: number;
+  customTitle: string;
+  onCustomTitleChange: (title: string) => void;
 }
 
 export function GameListRoulette({
@@ -38,6 +41,8 @@ export function GameListRoulette({
   showWinnerCard,
   soundEnabled,
   soundVolume,
+  customTitle,
+  onCustomTitleChange,
 }: GameListRouletteProps) {
   const { t } = useTranslation();
 
@@ -56,7 +61,8 @@ export function GameListRoulette({
   const entries = useMemo(() => allEntries.filter((e) => !removedIds.includes(e.id)), [allEntries, removedIds]);
   const showingDraw = spinning || winner !== null;
   const displayEntries = showingDraw ? spinEntries : entries;
-  const overlayTitle = t("roulette.modoLista");
+  const defaultTitle = t("roulette.modoLista");
+  const overlayTitle = customTitle.trim() || defaultTitle;
   const footerFor = (count: number) => (count > 0 ? t("roulette.lista.itensContagem", { n: count }) : "");
   const overlayOptionsFor = (count: number): RouletteSpinOptions => ({
     durationMs: SPIN_DURATION_MS,
@@ -137,6 +143,8 @@ export function GameListRoulette({
           {t("roulette.limparOverlay")}
         </button>
       </div>
+
+      <OverlayTitleField value={customTitle} onChange={onCustomTitleChange} defaultTitle={defaultTitle} />
 
       <div>
         <div className="flex items-center justify-between mb-1">

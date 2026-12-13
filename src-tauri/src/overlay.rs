@@ -361,7 +361,7 @@ fn overlay_html(port: u16) -> String {
      cleanly on the next draw because display:none fully unmounts them. */
   #roulette-winner {{
     display: none; position: absolute; top: 50%; left: 50%; z-index: 10;
-    width: max-content; min-width: 300px; max-width: 560px;
+    width: max-content; min-width: 300px; max-width: 620px;
     padding: 40px 26px 22px; text-align: center;
     background: linear-gradient(180deg, #1d1540, #100b24);
     border: 2px solid #8b5cf6; border-radius: 18px;
@@ -408,9 +408,12 @@ fn overlay_html(port: u16) -> String {
     border: 2px solid #8b5cf6; border-radius: 12px; background: #0d0a1d; padding: 10px 30px;
     box-shadow: inset 0 0 16px rgba(124,58,237,0.35);
   }}
+  /* Long names wrap (up to 3 lines) instead of being cut with "…"; the font steps down with
+     length in JS (see winnerFontPx) so most names still fit on one or two lines. */
   #roulette-winner-label {{
-    display: block; color: #fff; font-size: 44px; font-weight: 800; line-height: 1.15;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 480px;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+    color: #fff; font-size: 44px; font-weight: 800; line-height: 1.15;
+    white-space: normal; overflow-wrap: anywhere; max-width: 540px;
   }}
   .confetti-piece {{
     position: absolute; top: 50%; left: 50%; width: 8px; height: 14px;
@@ -577,6 +580,11 @@ fn overlay_html(port: u16) -> String {
     el.appendChild(label);
   }}
 
+  function winnerFontPx(label) {{
+    var len = (label || '').length;
+    return len <= 16 ? 44 : len <= 28 ? 38 : len <= 45 ? 32 : 28;
+  }}
+
   var reelRows = [];
   function drawReel(entries, layout, p, blur) {{
     var n = entries.length;
@@ -667,7 +675,9 @@ fn overlay_html(port: u16) -> String {
         showFooter(true);
         if (d.showWinnerCard !== false) {{
           document.getElementById('rw-tag').textContent = d.winnerTag || '';
-          document.getElementById('roulette-winner-label').textContent = entries[winnerIndex].label;
+          var winnerLabel = document.getElementById('roulette-winner-label');
+          winnerLabel.textContent = entries[winnerIndex].label;
+          winnerLabel.style.fontSize = winnerFontPx(entries[winnerIndex].label) + 'px';
           document.getElementById('roulette-winner').classList.add('visible');
           burstConfetti(root);
         }}

@@ -26,7 +26,13 @@ interface StoredCustomization {
   soundVolume: number;
   onePerPerson: boolean;
   subscriberMultiplier: number;
+  // Custom overlay titles per mode; "" means the default ("Sorteio de lista" / "Sorteio: !palavra").
+  listTitle: string;
+  chatTitle: string;
 }
+
+export const MAX_TITLE_LENGTH = 60;
+const readTitle = (v: unknown) => (typeof v === "string" ? v.slice(0, MAX_TITLE_LENGTH) : "");
 
 const DEFAULTS: StoredCustomization = {
   layout: DEFAULT_LIST_LAYOUT,
@@ -37,6 +43,8 @@ const DEFAULTS: StoredCustomization = {
   soundVolume: DEFAULT_SOUND_VOLUME,
   onePerPerson: DEFAULT_CHAT_WEIGHT_RULES.onePerPerson,
   subscriberMultiplier: DEFAULT_CHAT_WEIGHT_RULES.subscriberMultiplier,
+  listTitle: "",
+  chatTitle: "",
 };
 
 function isValidLayout(v: unknown): v is ListLayoutKey {
@@ -75,6 +83,8 @@ function readStored(): StoredCustomization {
       subscriberMultiplier: (SUBSCRIBER_MULTIPLIER_OPTIONS as readonly unknown[]).includes(parsed.subscriberMultiplier)
         ? (parsed.subscriberMultiplier as number)
         : DEFAULTS.subscriberMultiplier,
+      listTitle: readTitle(parsed.listTitle),
+      chatTitle: readTitle(parsed.chatTitle),
     };
   } catch {
     return DEFAULTS;
@@ -93,6 +103,8 @@ export function useRouletteCustomization() {
   const [soundVolume, setSoundVolume] = useState(() => readStored().soundVolume);
   const [onePerPerson, setOnePerPerson] = useState(() => readStored().onePerPerson);
   const [subscriberMultiplier, setSubscriberMultiplier] = useState(() => readStored().subscriberMultiplier);
+  const [listTitle, setListTitle] = useState(() => readStored().listTitle);
+  const [chatTitle, setChatTitle] = useState(() => readStored().chatTitle);
 
   useEffect(() => {
     try {
@@ -107,12 +119,14 @@ export function useRouletteCustomization() {
           soundVolume,
           onePerPerson,
           subscriberMultiplier,
+          listTitle,
+          chatTitle,
         })
       );
     } catch {
       // ignore — this is a convenience preference, not critical state
     }
-  }, [layout, size, entryMinutes, showWinnerCard, soundEnabled, soundVolume, onePerPerson, subscriberMultiplier]);
+  }, [layout, size, entryMinutes, showWinnerCard, soundEnabled, soundVolume, onePerPerson, subscriberMultiplier, listTitle, chatTitle]);
 
   return {
     layout,
@@ -131,5 +145,9 @@ export function useRouletteCustomization() {
     setOnePerPerson,
     subscriberMultiplier,
     setSubscriberMultiplier,
+    listTitle,
+    setListTitle,
+    chatTitle,
+    setChatTitle,
   };
 }

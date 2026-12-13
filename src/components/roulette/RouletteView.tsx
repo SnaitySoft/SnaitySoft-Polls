@@ -36,6 +36,10 @@ export function RouletteView() {
     setOnePerPerson,
     subscriberMultiplier,
     setSubscriberMultiplier,
+    listTitle,
+    setListTitle,
+    chatTitle,
+    setChatTitle,
   } = useRouletteCustomization();
 
   useEffect(() => {
@@ -208,6 +212,8 @@ export function RouletteView() {
           onOnePerPersonChange={setOnePerPerson}
           subscriberMultiplier={subscriberMultiplier}
           onSubscriberMultiplierChange={setSubscriberMultiplier}
+          customTitle={chatTitle}
+          onCustomTitleChange={setChatTitle}
         />
       </div>
       <div className={mode === "lista" ? "" : "hidden"}>
@@ -219,6 +225,8 @@ export function RouletteView() {
           showWinnerCard={showWinnerCard}
           soundEnabled={soundEnabled}
           soundVolume={soundVolume}
+          customTitle={listTitle}
+          onCustomTitleChange={setListTitle}
         />
       </div>
     </div>

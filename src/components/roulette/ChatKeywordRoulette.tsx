@@ -7,6 +7,7 @@ import { useTranslation } from "@/lib/i18n/useTranslation";
 import { Toggle } from "@/components/ui/Toggle";
 import { RouletteList } from "./RouletteList";
 import { PlatformIcons } from "./PlatformIcons";
+import { OverlayTitleField } from "./OverlayTitleField";
 import {
   addChatEntry,
   applyChatWeights,
@@ -51,6 +52,8 @@ interface ChatKeywordRouletteProps {
   onOnePerPersonChange: (on: boolean) => void;
   subscriberMultiplier: number;
   onSubscriberMultiplierChange: (multiplier: number) => void;
+  customTitle: string;
+  onCustomTitleChange: (title: string) => void;
 }
 
 export function ChatKeywordRoulette({
@@ -67,6 +70,8 @@ export function ChatKeywordRoulette({
   onOnePerPersonChange,
   subscriberMultiplier,
   onSubscriberMultiplierChange,
+  customTitle,
+  onCustomTitleChange,
 }: ChatKeywordRouletteProps) {
   const { t } = useTranslation();
 
@@ -94,7 +99,8 @@ export function ChatKeywordRoulette({
   const displayEntries = showingDraw ? spinEntries : eligible;
   const remainingMs = Math.max(0, endsAt - now);
   const trimmedKeyword = keyword.trim();
-  const overlayTitle = t("roulette.chat.overlayTitulo", { keyword: trimmedKeyword });
+  const defaultTitle = t("roulette.chat.overlayTitulo", { keyword: trimmedKeyword || "!sorteio" });
+  const overlayTitle = customTitle.trim() || t("roulette.chat.overlayTitulo", { keyword: trimmedKeyword });
 
   const countText = (count: number) =>
     `${count} ${t(count !== 1 ? "roulette.participantePlural" : "roulette.participanteSingular")}`;
@@ -303,6 +309,8 @@ export function ChatKeywordRoulette({
               className="w-full bg-zinc-800 border border-zinc-600 rounded-lg px-3 py-2 text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500"
             />
           </div>
+
+          <OverlayTitleField value={customTitle} onChange={onCustomTitleChange} defaultTitle={defaultTitle} />
 
           <div>
             <label className="text-zinc-400 text-xs uppercase tracking-wide block mb-1.5">

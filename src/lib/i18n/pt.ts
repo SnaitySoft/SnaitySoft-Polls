@@ -84,6 +84,7 @@ export const pt = {
   "roulette.participanteSingular": "participante",
   "roulette.participantePlural": "participantes",
   "roulette.pesoAbrev": "{n}x",
+  "roulette.tituloOverlay": "Título no overlay",
   "roulette.resetarSorteio": "Resetar sorteio",
   "roulette.limparOverlay": "Limpar overlay",
   "roulette.limparOverlayTitle": "Esconder o sorteio do overlay (OBS)",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { usePollStore } from "@/store/usePollStore";
 import { loadPollsData, savePollsData } from "@/lib/polls/persistence";
 import { useToastStore } from "@/store/useToastStore";
@@ -8,21 +8,22 @@ import { useTranslation, translate } from "@/lib/i18n/useTranslation";
 
 export function usePollsPersistence() {
   const { t } = useTranslation();
-  const { templates, history, setPollsData, setPollsDataLoaded, settingsLoaded } = usePollStore();
-  const [loaded, setLoaded] = useState(false);
+  const { templates, history, setPollsData, setPollsDataLoaded, settingsLoaded, pollsDataLoaded } = usePollStore();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isFirstLoad = useRef(true);
   const saveBlocked = useRef(false);
 
   // Waits for useSettingsPersistence to finish loading first (assumes it's mounted
   // alongside this hook, which it always is in app/page.tsx) — locale lives in settings,
   // and this hook's own startup log line needs it to already be correct rather than racing
   // against settings' own load and printing in whatever locale happened to be active first.
+  // Like settings, "loaded" is the store's own flag (see useSettingsPersistence): a store
+  // re-created by a dev hot reload starts empty and must re-read the file before any save.
   useEffect(() => {
-    if (!settingsLoaded) return;
+    if (!settingsLoaded || pollsDataLoaded) return;
     loadPollsData()
       .then((saved) => {
         if (Object.keys(saved).length > 0) setPollsData(saved);
+        saveBlocked.current = false;
         // translate(), not t() — same reasoning as useSettingsPersistence: this runs in an
         // async callback whose t() closure predates both this load and settings' own load
         // (which is what actually sets the locale), so it can't reliably reflect it.
@@ -41,15 +42,13 @@ export function usePollsPersistence() {
         useToastStore.getState().pushToast(translate("toast.falhaCarregarPolls"), "error");
       })
       .finally(() => {
-        setLoaded(true);
-        isFirstLoad.current = false;
         setPollsDataLoaded();
       });
-  }, [settingsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settingsLoaded, pollsDataLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // auto-save with debounce whenever templates/history change (skip first render)
+  // auto-save with debounce whenever templates/history change — only after they came from disk
   useEffect(() => {
-    if (isFirstLoad.current || !loaded || saveBlocked.current) return;
+    if (!pollsDataLoaded || saveBlocked.current) return;
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
@@ -62,7 +61,7 @@ export function usePollsPersistence() {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [templates, history, loaded, t]);
+  }, [templates, history, pollsDataLoaded, t]);
 
-  return { loaded };
+  return { loaded: pollsDataLoaded };
 }

@@ -10,15 +10,18 @@ export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 export function useSettingsPersistence() {
   const { t } = useTranslation();
-  const { settings, setSettings, setSettingsLoaded } = usePollStore();
+  const { settings, setSettings, settingsLoaded, setSettingsLoaded } = usePollStore();
   const [status, setStatus] = useState<SaveStatus>("idle");
-  const [loaded, setLoaded] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isFirstLoad = useRef(true);
   const saveBlocked = useRef(false);
 
-  // load on mount
+  // "Loaded" lives in the store, not in this hook: in `next dev`, editing a module the store
+  // imports re-creates the store with DEFAULT_SETTINGS while this component keeps its state. A
+  // local flag would still say "loaded" and autosave those defaults over settings.json, wiping
+  // the bot logins. Keyed on the store's flag, a fresh store re-reads the file before anything
+  // is saved.
   useEffect(() => {
+    if (settingsLoaded) return;
     loadSettings()
       .then((saved) => {
         // No saved locale (fresh install, or an older settings.json from before locale
@@ -28,6 +31,7 @@ export function useSettingsPersistence() {
         // entirely, never giving detection a chance to run.
         const merged = saved.locale ? saved : { ...saved, locale: detectSystemLocale() };
         setSettings(merged);
+        saveBlocked.current = false;
         // translate(), not t() — t's closure was captured at mount, before this async load
         // resolved and (possibly) changed the locale; translate() reads the store fresh, so
         // it reflects the just-loaded locale instead of always printing in the previous one.
@@ -42,15 +46,14 @@ export function useSettingsPersistence() {
         useToastStore.getState().pushToast(translate("toast.falhaCarregarConfiguracoes"), "error");
       })
       .finally(() => {
-        setLoaded(true);
-        isFirstLoad.current = false;
         setSettingsLoaded();
       });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settingsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // auto-save with debounce whenever settings change (skip first render)
+  // auto-save with debounce whenever settings change — only once this store's settings came
+  // from disk, so the defaults it starts with are never written.
   useEffect(() => {
-    if (isFirstLoad.current || !loaded || saveBlocked.current) return;
+    if (!settingsLoaded || saveBlocked.current) return;
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
@@ -71,9 +74,9 @@ export function useSettingsPersistence() {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [settings, loaded, t]);
+  }, [settings, settingsLoaded, t]);
 
-  return { loaded, status };
+  return { loaded: settingsLoaded, status };
 }
 
 export function useSaveStatus(status: SaveStatus) {

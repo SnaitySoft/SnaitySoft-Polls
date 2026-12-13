@@ -555,7 +555,9 @@ fn overlay_html(port: u16) -> String {
   // Fills a reel row (or the highlight) with the entry's platform marks + name. Rows are redrawn
   // every animation frame, so it only rebuilds when the entry shown in that row actually changes.
   function setReelContent(el, entry) {{
-    var key = entry ? entry.id : '';
+    // id + label + platforms: the same person joining from another platform keeps their id, and
+    // the highlight element persists across updates, so it must still be rebuilt in that case.
+    var key = entry ? entry.id + '|' + entry.label + '|' + (entry.platforms || []).join(',') : '';
     if (el.rlKey === key) return;
     el.rlKey = key;
     el.innerHTML = '';

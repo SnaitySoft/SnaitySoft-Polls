@@ -32,6 +32,10 @@ export function RouletteView() {
     setSoundEnabled,
     soundVolume,
     setSoundVolume,
+    onePerPerson,
+    setOnePerPerson,
+    subscriberMultiplier,
+    setSubscriberMultiplier,
   } = useRouletteCustomization();
 
   useEffect(() => {
@@ -200,6 +204,10 @@ export function RouletteView() {
           soundVolume={soundVolume}
           entryMinutes={entryMinutes}
           onEntryMinutesChange={setEntryMinutes}
+          onePerPerson={onePerPerson}
+          onOnePerPersonChange={setOnePerPerson}
+          subscriberMultiplier={subscriberMultiplier}
+          onSubscriberMultiplierChange={setSubscriberMultiplier}
         />
       </div>
       <div className={mode === "lista" ? "" : "hidden"}>

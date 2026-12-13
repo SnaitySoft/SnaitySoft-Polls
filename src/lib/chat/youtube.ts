@@ -12,6 +12,7 @@ interface YoutubeScrapedMessage {
   id: string;
   authorName: string;
   authorChannelId: string;
+  isMember: boolean;
   text: string;
   timestampMs: number;
 }
@@ -100,6 +101,7 @@ export class YouTubeChatConnector {
           username: item.authorName,
           text: item.text,
           timestamp: item.timestampMs,
+          isSubscriber: item.isMember,
         };
         this.onMessage(msg);
       }

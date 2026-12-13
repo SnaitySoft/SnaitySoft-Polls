@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Users, Play, RotateCcw, EyeOff, Timer, X, Square } from "lucide-react";
+import { Users, Play, RotateCcw, EyeOff, Timer, X, Square, Star } from "lucide-react";
 import { usePollStore } from "@/store/usePollStore";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { Toggle } from "@/components/ui/Toggle";
 import { RouletteList } from "./RouletteList";
+import { PlatformIcons } from "./PlatformIcons";
 import {
   addChatEntry,
+  applyChatWeights,
+  SUBSCRIBER_MULTIPLIER_OPTIONS,
   pickWeightedWinner,
   RouletteEntry,
   ListLayoutKey,
@@ -27,8 +30,6 @@ import {
 import { ChatMessage } from "@/lib/poll/types";
 import { announceInChat } from "@/lib/chat/announcer";
 
-const PLATFORM_LABEL: Record<string, string> = { twitch: "Twitch", youtube: "YouTube", kick: "Kick" };
-
 // Wall clock for the entry countdown — only ever read from event handlers and timers.
 const wallClock = () => Date.now();
 
@@ -46,6 +47,10 @@ interface ChatKeywordRouletteProps {
   soundVolume: number;
   entryMinutes: number;
   onEntryMinutesChange: (minutes: number) => void;
+  onePerPerson: boolean;
+  onOnePerPersonChange: (on: boolean) => void;
+  subscriberMultiplier: number;
+  onSubscriberMultiplierChange: (multiplier: number) => void;
 }
 
 export function ChatKeywordRoulette({
@@ -58,6 +63,10 @@ export function ChatKeywordRoulette({
   soundVolume,
   entryMinutes,
   onEntryMinutesChange,
+  onePerPerson,
+  onOnePerPersonChange,
+  subscriberMultiplier,
+  onSubscriberMultiplierChange,
 }: ChatKeywordRouletteProps) {
   const { t } = useTranslation();
 
@@ -77,7 +86,10 @@ export function ChatKeywordRoulette({
   // result is on screen, so removing the winner doesn't shift the list under the highlight.
   const [spinEntries, setSpinEntries] = useState<RouletteEntry[]>([]);
 
-  const eligible = participants.filter((e) => !removedIds.includes(e.id));
+  // Participants with the weights the current rules give them (one chance per person or per
+  // message, times the subscriber bonus) — recomputed live, so changing a rule mid-entry applies.
+  const weighted = applyChatWeights(participants, { onePerPerson, subscriberMultiplier });
+  const eligible = weighted.filter((e) => !removedIds.includes(e.id));
   const showingDraw = spinning || winner !== null;
   const displayEntries = showingDraw ? spinEntries : eligible;
   const remainingMs = Math.max(0, endsAt - now);
@@ -162,7 +174,7 @@ export function ChatKeywordRoulette({
       broadcastRouletteClear();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- overlayOptions/eligible only read the values listed
-  }, [active, sendToOverlay, spinning, winner, phase, participants, removedIds, remainingSec, overlayTitle, layout, scale, showWinnerCard, soundEnabled, soundVolume, t]);
+  }, [active, sendToOverlay, spinning, winner, phase, participants, removedIds, remainingSec, overlayTitle, layout, scale, showWinnerCard, soundEnabled, soundVolume, onePerPerson, subscriberMultiplier, t]);
 
   function openEntries() {
     if (!trimmedKeyword) return;
@@ -187,7 +199,7 @@ export function ChatKeywordRoulette({
   function draw() {
     if (spinning) return;
     setPhase("closed");
-    const pool = participants.filter((e) => !removedIds.includes(e.id));
+    const pool = eligible;
     if (pool.length === 0) {
       setWinner(null);
       if (sendToOverlay) broadcastRouletteClear();
@@ -392,19 +404,46 @@ export function ChatKeywordRoulette({
         <Toggle enabled={excludeWinner} onChange={setExcludeWinner} title={t("roulette.chat.removerVencedorTitulo")} />
       </div>
 
-      {phase !== "idle" && participants.length > 0 && (
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-zinc-300 text-sm font-medium">{t("roulette.chat.chanceUnicaTitulo")}</p>
+          <p className="text-zinc-500 text-xs">
+            {t(onePerPerson ? "roulette.chat.chanceUnicaLigado" : "roulette.chat.chanceUnicaDesligado")}
+          </p>
+        </div>
+        <Toggle enabled={onePerPerson} onChange={onOnePerPersonChange} title={t("roulette.chat.chanceUnicaTitulo")} />
+      </div>
+
+      <div>
+        <p className="text-zinc-300 text-sm font-medium">{t("roulette.chat.pesoInscritoTitulo")}</p>
+        <p className="text-zinc-500 text-xs mb-1.5">{t("roulette.chat.pesoInscritoDescricao")}</p>
+        <div className="flex flex-wrap gap-2">
+          {SUBSCRIBER_MULTIPLIER_OPTIONS.map((m) => (
+            <button key={m} onClick={() => onSubscriberMultiplierChange(m)} className={chip(subscriberMultiplier === m)}>
+              {m === 1 ? t("roulette.chat.semBonus") : `${m}×`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {phase !== "idle" && weighted.length > 0 && (
         <div className="max-h-40 overflow-y-auto space-y-1.5 border-t border-zinc-800 pt-3">
-          {participants.map((e) => (
+          {weighted.map((e) => (
             <div key={e.id} className="flex items-center justify-between gap-2 text-sm">
-              <span
-                className={`truncate min-w-0 ${removedIds.includes(e.id) ? "text-zinc-600 line-through" : "text-zinc-300"}`}
-              >
-                {e.label}
+              <span className="flex items-center gap-1.5 min-w-0">
+                <PlatformIcons platforms={e.platforms} />
+                <span
+                  className={`truncate min-w-0 ${removedIds.includes(e.id) ? "text-zinc-600 line-through" : "text-zinc-300"}`}
+                >
+                  {e.label}
+                </span>
+                {e.subscriber && (
+                  <span title={t("roulette.chat.inscrito")} className="inline-flex shrink-0">
+                    <Star size={12} className="text-amber-400 fill-amber-400" />
+                  </span>
+                )}
               </span>
-              <span className="text-zinc-500 text-xs shrink-0">
-                {t("roulette.pesoAbrev", { n: e.weight })}
-                {e.platforms.length > 1 && ` · ${e.platforms.map((p) => PLATFORM_LABEL[p] ?? p).join("+")}`}
-              </span>
+              <span className="text-zinc-500 text-xs shrink-0">{t("roulette.pesoAbrev", { n: e.weight })}</span>
             </div>
           ))}
         </div>

@@ -101,6 +101,9 @@
   text-overflow: ellipsis;
 }
 .root[data-layout="slim"] .row { font-size: 13px; padding: 0 12px; }
+/* Platform marks (chat giveaway) sit before the name; only the name truncates. */
+.row, .highlight { gap: 8px; }
+.label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .highlight {
   position: absolute;

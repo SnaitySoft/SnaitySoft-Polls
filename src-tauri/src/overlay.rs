@@ -324,7 +324,16 @@ fn overlay_html(port: u16) -> String {
     box-shadow: 0 0 22px rgba(139,92,246,0.75);
     color: #fff; font-size: 21px; font-weight: 800; white-space: nowrap;
   }}
-  #rl-center {{ overflow: hidden; text-overflow: ellipsis; }}
+  #rl-center {{ display: flex; align-items: center; gap: 9px; min-width: 0; overflow: hidden; }}
+  /* Chat giveaway: brand mark(s) of the platforms each participant joined from, before the name. */
+  .rl-row {{ gap: 8px; }}
+  .rl-label {{ min-width: 0; overflow: hidden; text-overflow: ellipsis; }}
+  .rl-pi {{ display: inline-flex; flex-shrink: 0; font-size: 15px; }}
+  #roulette[data-layout="slim"] .rl-pi {{ font-size: 12px; }}
+  #rl-center .rl-pi {{ font-size: 18px; color: #fff; }}
+  .rl-pi-twitch {{ color: #a970ff; }}
+  .rl-pi-youtube {{ color: #ff3b3b; }}
+  .rl-pi-kick {{ color: #53fc18; }}
   /* "Digite !sorteio no chat pra participar!" while an open giveaway has nobody yet. */
   .rl-highlight.rl-empty {{ font-size: 15px; font-weight: 700; }}
   #roulette[data-layout="slim"] .rl-highlight {{ font-size: 15px; padding: 0 14px; left: -4px; right: -4px; }}
@@ -536,6 +545,36 @@ fn overlay_html(port: u16) -> String {
     return Math.min(4, rowsPerSec * 0.12);
   }}
 
+  // Same brand marks as src/components/icons/BrandIcons.tsx (simple-icons, CC0), sized by font-size.
+  var PLATFORM_ICON_PATHS = {{
+    twitch: 'M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z',
+    youtube: 'M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z',
+    kick: 'M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z'
+  }};
+
+  // Fills a reel row (or the highlight) with the entry's platform marks + name. Rows are redrawn
+  // every animation frame, so it only rebuilds when the entry shown in that row actually changes.
+  function setReelContent(el, entry) {{
+    var key = entry ? entry.id : '';
+    if (el.rlKey === key) return;
+    el.rlKey = key;
+    el.innerHTML = '';
+    if (!entry) return;
+    var platforms = entry.platforms || [];
+    for (var i = 0; i < platforms.length; i++) {{
+      var path = PLATFORM_ICON_PATHS[platforms[i]];
+      if (!path) continue;
+      var icon = document.createElement('span');
+      icon.className = 'rl-pi rl-pi-' + platforms[i];
+      icon.innerHTML = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor"><path d="' + path + '"/></svg>';
+      el.appendChild(icon);
+    }}
+    var label = document.createElement('span');
+    label.className = 'rl-label';
+    label.textContent = entry.label;
+    el.appendChild(label);
+  }}
+
   var reelRows = [];
   function drawReel(entries, layout, p, blur) {{
     var n = entries.length;
@@ -544,10 +583,10 @@ fn overlay_html(port: u16) -> String {
     for (var j = 0; j < reelRows.length; j++) {{
       var index = base + (j - half - 1);
       reelRows[j].style.top = ((index - p + half) * layout.rowPx + ROW_GAP_PX / 2) + 'px';
-      reelRows[j].textContent = n ? entries[mod(index, n)].label : '';
+      setReelContent(reelRows[j], n ? entries[mod(index, n)] : null);
     }}
     document.getElementById('rl-strip').style.filter = blur > 0.15 ? 'blur(' + blur.toFixed(2) + 'px)' : '';
-    document.getElementById('rl-center').textContent = n ? entries[mod(Math.round(p), n)].label : '';
+    setReelContent(document.getElementById('rl-center'), n ? entries[mod(Math.round(p), n)] : null);
   }}
 
   function cancelReel() {{
@@ -634,7 +673,11 @@ fn overlay_html(port: u16) -> String {
       }}, d.durationMs + 100);
     }} else {{
       drawReel(entries, layout, d.spinId > 0 && winnerIndex >= 0 ? winnerIndex : 0, 0);
-      if (!entries.length) document.getElementById('rl-center').textContent = d.emptyText || '';
+      if (!entries.length) {{
+        var center = document.getElementById('rl-center');
+        center.rlKey = null; // written directly — make the next setReelContent rebuild it
+        center.textContent = d.emptyText || '';
+      }}
       showFooter(true);
     }}
 

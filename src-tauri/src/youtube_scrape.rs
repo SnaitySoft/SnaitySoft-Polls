@@ -125,6 +125,7 @@ pub struct YoutubeScrapedMessage {
     pub id: String,
     pub author_name: String,
     pub author_channel_id: String,
+    pub is_member: bool,
     pub text: String,
     pub timestamp_ms: i64,
 }
@@ -172,6 +173,12 @@ pub async fn youtube_scrape_poll(
             let id = renderer["id"].as_str().unwrap_or_default().to_string();
             let author_name = renderer["authorName"]["simpleText"].as_str().unwrap_or_default().to_string();
             let author_channel_id = renderer["authorExternalChannelId"].as_str().unwrap_or_default().to_string();
+            // channel members get a badge with a custom thumbnail (the channel's own loyalty badge);
+            // moderator/verified/owner badges use a built-in icon instead.
+            let is_member = renderer["authorBadges"]
+                .as_array()
+                .map(|badges| badges.iter().any(|b| !b["liveChatAuthorBadgeRenderer"]["customThumbnail"].is_null()))
+                .unwrap_or(false);
             let timestamp_ms = renderer["timestampUsec"]
                 .as_str()
                 .and_then(|s| s.parse::<i64>().ok())
@@ -200,6 +207,7 @@ pub async fn youtube_scrape_poll(
                 id,
                 author_name,
                 author_channel_id,
+                is_member,
                 text,
                 timestamp_ms,
             });

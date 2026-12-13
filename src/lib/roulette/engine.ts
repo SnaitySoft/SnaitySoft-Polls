@@ -96,12 +96,37 @@ export interface RouletteEntry {
   label: string;
   weight: number;
   platforms: ChatMessage["platform"][];
+  // Chat mode only: how many keyword messages this person sent, and whether any of them came
+  // from a subscriber/member. Kept raw so the weight can be recomputed when the rules change.
+  messages?: number;
+  subscriber?: boolean;
+}
+
+// How chances are counted in the chat giveaway.
+export interface ChatWeightRules {
+  onePerPerson: boolean; // true: one chance per person · false: one chance per keyword message
+  subscriberMultiplier: number; // 1 = no bonus; e.g. 2 = subscribers/members count double
+}
+
+export const SUBSCRIBER_MULTIPLIER_OPTIONS = [1, 2, 3, 5] as const;
+export const DEFAULT_CHAT_WEIGHT_RULES: ChatWeightRules = { onePerPerson: true, subscriberMultiplier: 1 };
+
+export function chatEntryWeight(entry: RouletteEntry, rules: ChatWeightRules): number {
+  const base = rules.onePerPerson ? 1 : Math.max(1, entry.messages ?? entry.weight);
+  return entry.subscriber ? base * Math.max(1, rules.subscriberMultiplier) : base;
+}
+
+export function applyChatWeights(entries: RouletteEntry[], rules: ChatWeightRules): RouletteEntry[] {
+  return entries.map((e) => {
+    const weight = chatEntryWeight(e, rules);
+    return weight === e.weight ? e : { ...e, weight };
+  });
 }
 
 // Adds one chat message to a giveaway's participants (keyed by lowercased username) if it
-// contains the keyword. Weight aggregates across every platform that username appears on —
-// that aggregation is what lets a viewer chatting from Twitch and YouTube at once carry
-// proportionally more chances than someone on a single platform. Returns whether it counted.
+// contains the keyword. Message count, platforms and the subscriber flag aggregate across every
+// platform that username appears on; the stored `weight` is the raw message count — pass the
+// entries through applyChatWeights to get the weights a draw should use. Returns whether it counted.
 export function addChatEntry(byUser: Map<string, RouletteEntry>, msg: ChatMessage, keyword: string): boolean {
   const needle = keyword.trim().toLowerCase();
   if (!needle || !msg.text.toLowerCase().includes(needle)) return false;
@@ -111,13 +136,23 @@ export function addChatEntry(byUser: Map<string, RouletteEntry>, msg: ChatMessag
   const existing = byUser.get(key);
   if (existing) {
     // New object rather than mutating — entries already handed to React state stay untouched.
+    const messages = (existing.messages ?? existing.weight) + 1;
     byUser.set(key, {
       ...existing,
-      weight: existing.weight + 1,
+      weight: messages,
+      messages,
+      subscriber: Boolean(existing.subscriber || msg.isSubscriber),
       platforms: existing.platforms.includes(msg.platform) ? existing.platforms : [...existing.platforms, msg.platform],
     });
   } else {
-    byUser.set(key, { id: key, label: msg.username.trim(), weight: 1, platforms: [msg.platform] });
+    byUser.set(key, {
+      id: key,
+      label: msg.username.trim(),
+      weight: 1,
+      messages: 1,
+      subscriber: Boolean(msg.isSubscriber),
+      platforms: [msg.platform],
+    });
   }
   return true;
 }

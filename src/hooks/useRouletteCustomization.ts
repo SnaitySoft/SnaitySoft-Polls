@@ -11,6 +11,8 @@ import {
   LIST_LAYOUTS,
   LIST_SIZE_OPTIONS,
   clampEntryMinutes,
+  DEFAULT_CHAT_WEIGHT_RULES,
+  SUBSCRIBER_MULTIPLIER_OPTIONS,
 } from "@/lib/roulette/engine";
 
 const STORAGE_KEY = "roulette-customization";
@@ -22,6 +24,8 @@ interface StoredCustomization {
   showWinnerCard: boolean;
   soundEnabled: boolean;
   soundVolume: number;
+  onePerPerson: boolean;
+  subscriberMultiplier: number;
 }
 
 const DEFAULTS: StoredCustomization = {
@@ -31,6 +35,8 @@ const DEFAULTS: StoredCustomization = {
   showWinnerCard: DEFAULT_SHOW_WINNER_CARD,
   soundEnabled: DEFAULT_SOUND_ENABLED,
   soundVolume: DEFAULT_SOUND_VOLUME,
+  onePerPerson: DEFAULT_CHAT_WEIGHT_RULES.onePerPerson,
+  subscriberMultiplier: DEFAULT_CHAT_WEIGHT_RULES.subscriberMultiplier,
 };
 
 function isValidLayout(v: unknown): v is ListLayoutKey {
@@ -65,6 +71,10 @@ function readStored(): StoredCustomization {
         typeof parsed.soundVolume === "number" && parsed.soundVolume >= 0 && parsed.soundVolume <= 100
           ? parsed.soundVolume
           : DEFAULTS.soundVolume,
+      onePerPerson: typeof parsed.onePerPerson === "boolean" ? parsed.onePerPerson : DEFAULTS.onePerPerson,
+      subscriberMultiplier: (SUBSCRIBER_MULTIPLIER_OPTIONS as readonly unknown[]).includes(parsed.subscriberMultiplier)
+        ? (parsed.subscriberMultiplier as number)
+        : DEFAULTS.subscriberMultiplier,
     };
   } catch {
     return DEFAULTS;
@@ -81,17 +91,28 @@ export function useRouletteCustomization() {
   const [showWinnerCard, setShowWinnerCard] = useState(() => readStored().showWinnerCard);
   const [soundEnabled, setSoundEnabled] = useState(() => readStored().soundEnabled);
   const [soundVolume, setSoundVolume] = useState(() => readStored().soundVolume);
+  const [onePerPerson, setOnePerPerson] = useState(() => readStored().onePerPerson);
+  const [subscriberMultiplier, setSubscriberMultiplier] = useState(() => readStored().subscriberMultiplier);
 
   useEffect(() => {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ layout, size, entryMinutes, showWinnerCard, soundEnabled, soundVolume })
+        JSON.stringify({
+          layout,
+          size,
+          entryMinutes,
+          showWinnerCard,
+          soundEnabled,
+          soundVolume,
+          onePerPerson,
+          subscriberMultiplier,
+        })
       );
     } catch {
       // ignore — this is a convenience preference, not critical state
     }
-  }, [layout, size, entryMinutes, showWinnerCard, soundEnabled, soundVolume]);
+  }, [layout, size, entryMinutes, showWinnerCard, soundEnabled, soundVolume, onePerPerson, subscriberMultiplier]);
 
   return {
     layout,
@@ -106,5 +127,9 @@ export function useRouletteCustomization() {
     setSoundEnabled,
     soundVolume,
     setSoundVolume,
+    onePerPerson,
+    setOnePerPerson,
+    subscriberMultiplier,
+    setSubscriberMultiplier,
   };
 }

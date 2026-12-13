@@ -11,6 +11,7 @@ import {
   reelPositionAt,
   reelBlurPx,
 } from "@/lib/roulette/engine";
+import { PlatformIcons } from "./PlatformIcons";
 import styles from "./RouletteList.module.css";
 
 const ROW_GAP_PX = 8;
@@ -81,18 +82,19 @@ export function RouletteList({
   const blur = anim ? anim.blur : 0;
   const base = Math.floor(p);
 
-  const rows: { key: number; top: number; label: string }[] = [];
+  const rows: { key: number; top: number; entry: RouletteEntry }[] = [];
   if (n > 0) {
     for (let k = -half - 1; k <= half + 1; k++) {
       const index = base + k;
       rows.push({
         key: k,
         top: (index - p + half) * rowPx + ROW_GAP_PX / 2,
-        label: entries[mod(index, n)].label,
+        entry: entries[mod(index, n)],
       });
     }
   }
-  const centerLabel = n > 0 ? entries[mod(Math.round(p), n)].label : "";
+  const center = n > 0 ? entries[mod(Math.round(p), n)] : null;
+  const iconSize = layout === "slim" ? 12 : 15;
 
   return (
     <div className={styles.root} data-layout={layout} style={{ zoom: scale }}>
@@ -110,15 +112,17 @@ export function RouletteList({
           <div className={styles.strip} style={{ filter: blur > 0.15 ? `blur(${blur.toFixed(2)}px)` : undefined }}>
             {rows.map((r) => (
               <div key={r.key} className={styles.row} style={{ top: r.top, height: rowPx - ROW_GAP_PX }}>
-                {r.label}
+                <PlatformIcons platforms={r.entry.platforms} size={iconSize} />
+                <span className={styles.label}>{r.entry.label}</span>
               </div>
             ))}
           </div>
 
-          {n > 0 ? (
+          {center ? (
             <div className={styles.highlight} style={{ top: half * rowPx + 1, height: rowPx - 2 }}>
               <span className={styles.arrowL} />
-              <span>{centerLabel}</span>
+              <PlatformIcons platforms={center.platforms} size={iconSize + 3} mono />
+              <span className={styles.label}>{center.label}</span>
               <span className={styles.arrowR} />
             </div>
           ) : (

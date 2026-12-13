@@ -43,6 +43,7 @@ export class TwitchChatConnector {
         username: tags["display-name"] ?? tags.username ?? "anon",
         text,
         timestamp: Date.now(),
+        isSubscriber: Boolean(tags.subscriber || tags.badges?.subscriber || tags.badges?.founder),
       };
       this.onMessage(msg);
     });

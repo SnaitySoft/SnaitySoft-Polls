@@ -7,6 +7,44 @@ The `## [x.y.z]` heading text below this line is what `.github/workflows/release
 extracts as the GitHub release body when you push a matching `vx.y.z` tag — keep it
 updated before tagging a release, or the workflow falls back to a generic message.
 
+## [0.4.0] - 2026-12-13
+
+### ✨ Highlights
+
+- **New Giveaway screen**, with two ways to draw a winner:
+  - **Chat Draw**: viewers join by typing a keyword in chat on Twitch, YouTube or Kick, for a
+    set number of minutes. The app announces the start and the winner in chat (Twitch and Kick).
+  - **List Draw**: paste a list (games, prizes, names, one per line) and draw one item. You can
+    remove the drawn item so it doesn't come up again.
+- **Giveaway overlay for OBS.** It's a separate browser source at
+  `http://localhost:9898/?view=roulette`. The draw plays as a slot-machine-style list that
+  slows down and stops on the winner, followed by a winner card.
+- **Fairer chat entries.** Each account counts once per platform, so someone watching on two
+  platforms isn't penalized for having different names. You choose between "one chance per
+  account" and "more messages, more chances", and you can give subscribers and members
+  2×, 3× or 5× the chances.
+- **Saved giveaways and history.** Save a list or a chat setup by name and load it again later.
+  Every draw is kept in the giveaway history with its winner and full participant list.
+
+### Added
+
+- Platform icons next to each participant, in the app and in the overlay.
+- Overlay customization:
+  - three layouts: Full, Slim and Compact;
+  - size;
+  - animation length: 5, 8, 12 or 20 seconds, or a custom 3–30 s;
+  - winner card on or off;
+  - a custom title of up to 40 characters.
+  Long titles and winner names wrap over several lines instead of being cut off.
+- Sound effects in the overlay: ticks as the list passes, then a winner sound, with adjustable
+  volume. If the browser blocks audio, the overlay shows a button to turn sound on.
+- Subscriber/member detection on all three platforms, used by the subscriber bonus.
+
+### Fixed
+
+- Connection settings and saved polls could be overwritten with empty defaults if the app
+  failed to read them at startup. The app no longer saves anything after a failed read.
+
 ## [0.3.1] - 2026-12-13
 
 ### Fixed

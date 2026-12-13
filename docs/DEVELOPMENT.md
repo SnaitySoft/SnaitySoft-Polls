@@ -75,19 +75,43 @@ Before tagging:
 
 - `app/` — Next.js App Router pages (static export).
 - `src/components/` — React components, grouped by feature area (poll, chat, connections,
-  settings, overlay).
-- `src/lib/` — framework-agnostic logic: chat clients, poll state helpers, i18n dictionaries,
-  auth, logging.
+  settings, overlay, roulette).
+- `src/lib/` — framework-agnostic logic: chat clients, poll state helpers, giveaway engine
+  (`roulette/`), i18n dictionaries, auth, logging.
 - `src/store/` — Zustand stores.
 - `src-tauri/` — the Rust/Tauri backend: Axum server (overlay page, poll WebSocket, OAuth
   callbacks), OAuth flows, `.env` encryption.
+
+## Giveaways
+
+- **Overlay.** The overlay page in `src-tauri/src/overlay.rs` serves both views. With
+  `?view=roulette` it only reacts to the `roulette_spin` / `roulette_cleared` WebSocket
+  messages. Its HTML and JS live inside a Rust `format!` raw string, so every `{` / `}` must be
+  doubled and the string must never contain `"#`.
+- **Draw animation.** The reel math (`reelTravelRows`, easing, `reelPositionAt`) exists twice:
+  in `src/lib/roulette/engine.ts` for the in-app preview, and in the overlay JS. Change both
+  together, or the preview and the overlay stop on different rows.
+- **Spin ids.** Every draw gets an id from `newSpinId()`. Ids are strictly increasing and
+  shared by both modes. The overlay skips an id it has already animated, so reusing one means
+  the draw never animates.
+- **Chat entries.** Entries are keyed by `platform:userId`, one per account per platform. The
+  weight is `(onePerPerson ? 1 : messages) × (subscriber ? multiplier : 1)`.
+- **Sound.** The overlay synthesizes its sounds; there are no audio files. It renders the
+  whole draw (ticks, whoosh, winner sound) with an `OfflineAudioContext`, encodes it to WAV
+  and plays it through an `<audio>` element. This keeps the timing right when the browser
+  throttles the page, and plays under media autoplay rules, which are looser than the
+  AudioContext's. If the browser still blocks it, the overlay shows a button to turn sound on.
+- **Storage.**
+  - Overlay customization is kept in `localStorage` (`roulette-customization`).
+  - Saved giveaways and the giveaway history are kept in `polls-data.json`, next to the poll
+    templates and history.
 
 ## Tech stack
 
 - **Backend**: Rust, [Tauri v2](https://tauri.app), [Axum](https://github.com/tokio-rs/axum)
   (serves the overlay page, the poll WebSocket, and OAuth redirect callbacks, all on one local
   port).
-- **Frontend**: Next.js 15 (static export), React, Zustand, Tailwind CSS.
+- **Frontend**: Next.js 16 (static export), React, Zustand, Tailwind CSS.
 
 ## Platform integrations
 

@@ -5,8 +5,10 @@ import { translate } from "@/lib/i18n/useTranslation";
 // public HTTPS URL — not viable for a local desktop app. Reading instead uses the same
 // public Pusher WebSocket kick.com's own site connects to. This is unofficial and could
 // change without notice; if it stops working, that's the first place to look.
+// The app key was rotated in Oct 2026 (old 32cbd69e4b950bf97679 now closes with
+// 4001 "App key ... not in this cluster"); if that error shows up again, the key moved again.
 const PUSHER_WS_URL =
-  "wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0-rc2&flash=false";
+  "wss://ws-us2.pusher.com/app/34bf7a0ff419a2a775b9?protocol=7&client=js&version=8.4.0&flash=false";
 const RECONNECT_DELAY_MS = 3000;
 
 interface KickChatMessagePayload {
@@ -88,12 +90,22 @@ export class KickChatConnector {
           data: { channel: `chatrooms.${this.chatroomId}.v2` },
         })
       );
-      this.onStatusChange("connected");
     };
 
     ws.onmessage = (evt) => {
       try {
         const outer = JSON.parse(evt.data);
+        // Only report "connected" once Pusher confirms the subscription — an open socket
+        // alone isn't proof, since a rejected app key still opens before erroring out.
+        if (outer.event === "pusher_internal:subscription_succeeded") {
+          this.onStatusChange("connected");
+          return;
+        }
+        if (outer.event === "pusher:error") {
+          console.error("[kick] pusher error", outer.data);
+          this.onStatusChange("error");
+          return;
+        }
         if (outer.event !== "App\\Events\\ChatMessageEvent") return;
 
         const payload: KickChatMessagePayload = JSON.parse(outer.data);
@@ -121,9 +133,16 @@ export class KickChatConnector {
       }
     };
 
-    ws.onclose = () => {
+    ws.onclose = (evt) => {
       if (this.ws === ws) this.ws = null;
       if (this.stopped) return;
+      // Pusher 4000–4099 close codes are permanent (bad app key, over quota…) — retrying
+      // the same URL can't succeed, so stay in "error" instead of looping every 3s.
+      if (evt.code >= 4000 && evt.code < 4100) {
+        console.error(`[kick] pusher closed ${evt.code}: ${evt.reason}`);
+        this.onStatusChange("error");
+        return;
+      }
       this.onStatusChange("disconnected");
       this.reconnectTimer = setTimeout(() => this.openSocket(), RECONNECT_DELAY_MS);
     };

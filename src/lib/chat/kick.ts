@@ -15,9 +15,17 @@ interface KickChatMessagePayload {
   id: string;
   content: string;
   created_at?: string;
-  sender?: { id: number; username: string };
-  user?: { id: number; username: string };
+  sender?: KickSender;
+  user?: KickSender;
 }
+
+interface KickSender {
+  id: number;
+  username: string;
+  identity?: { badges?: { type?: string }[] };
+}
+
+const KICK_SUBSCRIBER_BADGES = new Set(["subscriber", "founder"]);
 
 export class KickChatConnector {
   private username: string;
@@ -126,6 +134,7 @@ export class KickChatConnector {
           username: sender.username,
           text: payload.content,
           timestamp: payload.created_at ? new Date(payload.created_at).getTime() : Date.now(),
+          isSubscriber: (sender.identity?.badges ?? []).some((b) => KICK_SUBSCRIBER_BADGES.has(b.type ?? "")),
         };
         this.onMessage(msg);
       } catch {

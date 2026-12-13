@@ -10,37 +10,35 @@ async function getStore(): Promise<Store> {
   return _store;
 }
 
+// Throws if the store can't be read. Callers must NOT fall back to saving defaults on failure:
+// that would overwrite the real file (logins, history) with empty values.
 export async function loadSettings(): Promise<Partial<Settings>> {
-  try {
-    const store = await getStore();
-    const result: Partial<Settings> = {};
+  const store = await getStore();
+  const result: Partial<Settings> = {};
 
-    const locale = await store.get<Locale>("locale");
-    const autoConnectTwitch = await store.get<boolean>("autoConnectTwitch");
-    const autoConnectYouTube = await store.get<boolean>("autoConnectYouTube");
-    const autoConnectKick = await store.get<boolean>("autoConnectKick");
-    const announceInChat = await store.get<boolean>("announceInChat");
-    const maxPollOptions = await store.get<number>("maxPollOptions");
-    const autoClearDelay = await store.get<number>("autoClearDelay");
-    const twitchBot = await store.get<TwitchBotAuth>("twitchBot");
-    const youtubeConfig = await store.get<YouTubeConfig>("youtubeConfig");
-    const kickBot = await store.get<KickBotAuth>("kickBot");
+  const locale = await store.get<Locale>("locale");
+  const autoConnectTwitch = await store.get<boolean>("autoConnectTwitch");
+  const autoConnectYouTube = await store.get<boolean>("autoConnectYouTube");
+  const autoConnectKick = await store.get<boolean>("autoConnectKick");
+  const announceInChat = await store.get<boolean>("announceInChat");
+  const maxPollOptions = await store.get<number>("maxPollOptions");
+  const autoClearDelay = await store.get<number>("autoClearDelay");
+  const twitchBot = await store.get<TwitchBotAuth>("twitchBot");
+  const youtubeConfig = await store.get<YouTubeConfig>("youtubeConfig");
+  const kickBot = await store.get<KickBotAuth>("kickBot");
 
-    if (locale) result.locale = locale;
-    if (autoConnectTwitch != null) result.autoConnectTwitch = autoConnectTwitch;
-    if (autoConnectYouTube != null) result.autoConnectYouTube = autoConnectYouTube;
-    if (autoConnectKick != null) result.autoConnectKick = autoConnectKick;
-    if (announceInChat != null) result.announceInChat = announceInChat;
-    if (maxPollOptions != null) result.maxPollOptions = maxPollOptions;
-    if (autoClearDelay != null) result.autoClearDelay = autoClearDelay;
-    if (twitchBot) result.twitchBot = twitchBot;
-    if (youtubeConfig) result.youtubeConfig = youtubeConfig;
-    if (kickBot) result.kickBot = kickBot;
+  if (locale) result.locale = locale;
+  if (autoConnectTwitch != null) result.autoConnectTwitch = autoConnectTwitch;
+  if (autoConnectYouTube != null) result.autoConnectYouTube = autoConnectYouTube;
+  if (autoConnectKick != null) result.autoConnectKick = autoConnectKick;
+  if (announceInChat != null) result.announceInChat = announceInChat;
+  if (maxPollOptions != null) result.maxPollOptions = maxPollOptions;
+  if (autoClearDelay != null) result.autoClearDelay = autoClearDelay;
+  if (twitchBot) result.twitchBot = twitchBot;
+  if (youtubeConfig) result.youtubeConfig = youtubeConfig;
+  if (kickBot) result.kickBot = kickBot;
 
-    return result;
-  } catch {
-    return {};
-  }
+  return result;
 }
 
 export async function saveSettings(settings: Settings): Promise<void> {

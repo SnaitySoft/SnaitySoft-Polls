@@ -7,10 +7,10 @@
 <h1 align="center">SnaitySoft Polls</h1>
 
 <p align="center">
-App desktop (Windows/macOS/Linux) para rodar enquetes votadas pelo chat na Twitch, YouTube e
-Kick simultaneamente — feito com <a href="https://tauri.app">Tauri v2</a> + <a href="https://nextjs.org">Next.js</a>.
-Os espectadores votam digitando no chat, e o resultado aparece ao vivo num overlay de
-browser-source do <a href="https://obsproject.com">OBS</a>.
+App desktop (Windows/macOS/Linux) para rodar enquetes e sorteios pelo chat na Twitch, YouTube
+e Kick simultaneamente — feito com <a href="https://tauri.app">Tauri v2</a> + <a href="https://nextjs.org">Next.js</a>.
+Os espectadores votam ou participam digitando no chat, e o resultado aparece ao vivo num
+overlay de browser-source do <a href="https://obsproject.com">OBS</a>.
 </p>
 
 <p align="center">
@@ -46,6 +46,21 @@ Windows, macOS e Linux são publicados automaticamente a cada versão.
    perguntas que você usa com frequência como modelos em **Minhas Polls**, e todo resultado
    passado fica guardado no **Histórico**.
 
+### Fazendo um sorteio
+
+1. **Adicione o overlay de sorteio no OBS** — é um Browser Source separado:
+   `http://localhost:9898/?view=roulette` (dá pra copiar pela barra lateral também).
+2. **Escolha o modo** em **Sorteio**:
+   - **Sorteio no Chat** — defina uma palavra-chave (ex.: `!sorteio`) e por quantos minutos as
+     inscrições ficam abertas, e inicie. Quem digitar a palavra em qualquer plataforma conectada
+     entra no sorteio. O vencedor é sorteado sozinho quando o tempo acaba, ou você pode encerrar
+     antes.
+   - **Sorteio de Lista** — cole um item por linha e sorteie.
+3. **Personalize** (opcional) em **Personalizar sorteio**: layout, tamanho, duração da
+   animação, cartão do vencedor, som e título do overlay.
+4. Salve as configurações que você repete em **Sorteios salvos**. Todo sorteio fica guardado no
+   **Histórico de sorteios**.
+
 ## Funcionalidades
 
 - **Votação multiplataforma pelo chat** — Twitch, YouTube e Kick ao mesmo tempo. O espectador
@@ -57,9 +72,17 @@ Windows, macOS e Linux são publicados automaticamente a cada versão.
   guardada com o resultado final.
 - **Limpeza automática** — some com a prévia e o overlay sozinho um tempo configurável depois
   que a poll encerra.
-- **Anúncios no chat** — opcionalmente avisa no chat quando uma poll começa e termina (Twitch e
-  Kick; veja [Integrações por plataforma](#integrações-por-plataforma) pra entender por que o
-  YouTube não posta).
+- **Anúncios no chat** — opcionalmente avisa no chat quando uma poll ou sorteio no chat começa
+  e termina (Twitch e Kick; veja [Integrações por plataforma](#integrações-por-plataforma) pra
+  entender por que o YouTube não posta).
+- **Sorteios** — sorteie alguém do chat (inscrição por palavra-chave com tempo) ou um item de
+  uma lista. O overlay mostra uma lista que vai desacelerando até parar no vencedor, com ícones
+  das plataformas, efeitos sonoros, três layouts e título personalizado.
+- **Inscrições justas** — uma inscrição por conta em cada plataforma. Escolha uma chance por
+  conta ou mais chances pra quem manda mais mensagens e, se quiser, dê 2×, 3× ou 5× de chance
+  pra inscritos/membros.
+- **Sorteios salvos e histórico** — recarregue uma lista ou configuração de chat pelo nome e
+  veja todo sorteio anterior com o vencedor e os participantes.
 - **Português e inglês** — detecta o idioma do sistema no primeiro uso, e dá pra trocar a
   qualquer momento em Configurações.
 
@@ -79,8 +102,9 @@ estão em **[docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)** (ambos em inglês).
 ## Integrações por plataforma
 
 Twitch e Kick se conectam via conta de bot e conseguem postar anúncios no chat. O YouTube é
-**somente leitura** — sem login, só colando a URL da live — por isso não posta o anúncio de
-início/fim que os outros dois conseguem. Cada plataforma exigiu uma abordagem diferente, às
+**somente leitura** — sem login, só colando a URL da live — por isso não posta os anúncios de
+início/fim que os outros dois conseguem. Quem assiste pelo YouTube ainda vota e participa dos
+sorteios normalmente. Cada plataforma exigiu uma abordagem diferente, às
 vezes não-oficial, por baixo dos panos; a justificativa completa e os trade-offs estão em
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#platform-integrations) (em inglês).
 

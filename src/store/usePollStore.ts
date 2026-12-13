@@ -2,6 +2,17 @@ import { create } from "zustand";
 import { Poll, PollResult, PollTemplate, ChatMessage } from "@/lib/poll/types";
 import { createPoll, processVote, endPoll, serializePoll } from "@/lib/poll/engine";
 import { translate } from "@/lib/i18n/useTranslation";
+import { nextOverlaySeq } from "@/lib/overlaySeq";
+import {
+  GiveawayPreset,
+  GiveawayRecord,
+  ListGiveawayPreset,
+  ChatGiveawayPreset,
+  MAX_GIVEAWAY_HISTORY,
+  newGiveawayId,
+} from "@/lib/roulette/saved";
+
+type NewGiveawayPreset = Omit<ListGiveawayPreset, "id" | "createdAt"> | Omit<ChatGiveawayPreset, "id" | "createdAt">;
 
 export type ConnectionStatus = "disconnected" | "connecting" | "connected" | "error";
 export type ChatPlatform = "twitch" | "youtube" | "kick";
@@ -81,6 +92,8 @@ interface PollStore {
   lastResult: PollResult | null;
   templates: PollTemplate[];
   history: PollResult[];
+  giveawayPresets: GiveawayPreset[];
+  giveawayHistory: GiveawayRecord[];
   connections: {
     twitch: ConnectionStatus;
     youtube: ConnectionStatus;
@@ -95,7 +108,18 @@ interface PollStore {
   // actions
   setSettings: (s: Partial<Settings>) => void;
   setSettingsLoaded: () => void;
-  setPollsData: (data: { templates?: PollTemplate[]; history?: PollResult[] }) => void;
+  setPollsData: (data: {
+    templates?: PollTemplate[];
+    history?: PollResult[];
+    giveawayPresets?: GiveawayPreset[];
+    giveawayHistory?: GiveawayRecord[];
+  }) => void;
+  // Same mode + name replaces the existing preset (so "save" again updates it).
+  saveGiveawayPreset: (preset: NewGiveawayPreset) => void;
+  deleteGiveawayPreset: (id: string) => void;
+  addGiveawayRecord: (record: Omit<GiveawayRecord, "id">) => void;
+  deleteGiveawayRecord: (id: string) => void;
+  clearGiveawayHistory: () => void;
   setPollsDataLoaded: () => void;
   setConnectionStatus: (platform: ChatPlatform, status: ConnectionStatus) => void;
   setOnOverlayUpdate: (cb: (json: string) => void) => void;
@@ -125,6 +149,8 @@ export const usePollStore = create<PollStore>((set, get) => ({
   lastResult: null,
   templates: [],
   history: [],
+  giveawayPresets: [],
+  giveawayHistory: [],
   connections: { twitch: "disconnected", youtube: "disconnected", kick: "disconnected" },
   settings: DEFAULT_SETTINGS,
   settingsLoaded: false,
@@ -141,7 +167,33 @@ export const usePollStore = create<PollStore>((set, get) => ({
     set((state) => ({
       templates: data.templates ?? state.templates,
       history: data.history ?? state.history,
+      giveawayPresets: data.giveawayPresets ?? state.giveawayPresets,
+      giveawayHistory: data.giveawayHistory ?? state.giveawayHistory,
     })),
+
+  saveGiveawayPreset: (preset) =>
+    set((state) => {
+      const existing = state.giveawayPresets.find(
+        (p) => p.mode === preset.mode && p.name.trim().toLowerCase() === preset.name.trim().toLowerCase()
+      );
+      const saved = { ...preset, id: existing?.id ?? newGiveawayId(), createdAt: Date.now() } as GiveawayPreset;
+      return {
+        giveawayPresets: [saved, ...state.giveawayPresets.filter((p) => p.id !== saved.id)],
+      };
+    }),
+
+  deleteGiveawayPreset: (id) =>
+    set((state) => ({ giveawayPresets: state.giveawayPresets.filter((p) => p.id !== id) })),
+
+  addGiveawayRecord: (record) =>
+    set((state) => ({
+      giveawayHistory: [{ ...record, id: newGiveawayId() }, ...state.giveawayHistory].slice(0, MAX_GIVEAWAY_HISTORY),
+    })),
+
+  deleteGiveawayRecord: (id) =>
+    set((state) => ({ giveawayHistory: state.giveawayHistory.filter((r) => r.id !== id) })),
+
+  clearGiveawayHistory: () => set({ giveawayHistory: [] }),
 
   setPollsDataLoaded: () => set({ pollsDataLoaded: true }),
 
@@ -166,7 +218,7 @@ export const usePollStore = create<PollStore>((set, get) => ({
       })
     );
     set({ poll, lastResult: null });
-    get().onOverlayUpdate?.(JSON.stringify({ type: "poll_update", data: serializePoll(poll) }));
+    get().onOverlayUpdate?.(JSON.stringify({ type: "poll_update", data: serializePoll(poll), seq: nextOverlaySeq() }));
   },
 
   endCurrentPoll: () => {
@@ -188,7 +240,7 @@ export const usePollStore = create<PollStore>((set, get) => ({
       history: [result, ...state.history].slice(0, 200),
     }));
     get().onOverlayUpdate?.(
-      JSON.stringify({ type: "poll_ended", data: { ...serializePoll(poll), result } })
+      JSON.stringify({ type: "poll_ended", data: { ...serializePoll(poll), result }, seq: nextOverlaySeq() })
     );
 
     cancelAutoClear();
@@ -202,7 +254,7 @@ export const usePollStore = create<PollStore>((set, get) => ({
     cancelAutoClear();
     console.log(translate("log.pollCleared"));
     set({ poll: null, lastResult: null });
-    get().onOverlayUpdate?.(JSON.stringify({ type: "poll_cleared", data: null }));
+    get().onOverlayUpdate?.(JSON.stringify({ type: "poll_cleared", data: null, seq: nextOverlaySeq() }));
   },
 
   processMessage: (msg) => {
@@ -228,7 +280,7 @@ export const usePollStore = create<PollStore>((set, get) => ({
       const updatedPoll = { ...poll, options: updatedOptions };
       set({ poll: updatedPoll });
       get().onOverlayUpdate?.(
-        JSON.stringify({ type: "poll_update", data: serializePoll(updatedPoll) })
+        JSON.stringify({ type: "poll_update", data: serializePoll(updatedPoll), seq: nextOverlaySeq() })
       );
     }
   },
@@ -262,6 +314,6 @@ export const usePollStore = create<PollStore>((set, get) => ({
 
   resetAllData: () => {
     console.log(translate("log.allDataReset"));
-    set({ settings: DEFAULT_SETTINGS, templates: [], history: [] });
+    set({ settings: DEFAULT_SETTINGS, templates: [], history: [], giveawayPresets: [], giveawayHistory: [] });
   },
 }));

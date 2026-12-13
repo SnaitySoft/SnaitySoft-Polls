@@ -1,0 +1,181 @@
+/* Visual of the list draw (mockup "Sorteio de lista"). src-tauri/src/overlay.rs carries the same
+   styles for the OBS overlay — keep the two in step when changing colors or sizes. */
+
+.root {
+  --rl-bg: #120d26;
+  --rl-row: rgba(255, 255, 255, 0.045);
+  --rl-text: #dcd8f2;
+  --rl-accent: #7c3aed;
+  --rl-accent-light: #a78bfa;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  user-select: none;
+}
+.root[data-layout="completa"] { width: 330px; }
+.root[data-layout="slim"] { width: 200px; }
+.root[data-layout="compacta"] { width: 440px; }
+
+/* Header tab — purple outline drawn as an outer gradient layer with the dark tab clipped
+   inside it, since clip-path would cut a real border off the slanted edge. */
+.header {
+  position: relative;
+  z-index: 2;
+  align-self: flex-start;
+  margin-bottom: -10px;
+  padding: 2px;
+  background: linear-gradient(90deg, var(--rl-accent-light), var(--rl-accent));
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  filter: drop-shadow(0 0 8px rgba(124, 58, 237, 0.6));
+  max-width: 100%;
+}
+.headerInner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 30px 7px 8px;
+  background: linear-gradient(180deg, #1d1640, #130e2b);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%);
+}
+.gift {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: linear-gradient(160deg, #8b5cf6, #6d28d9);
+}
+.title {
+  color: #fff;
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  /* Custom titles wrap (2 lines, 3 in slim) instead of being cut with "…". */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.root[data-layout="slim"] .title { -webkit-line-clamp: 3; }
+.root[data-layout="slim"] .header { max-width: calc(100% + 24px); }
+.root[data-layout="slim"] .headerInner { gap: 7px; padding: 5px 22px 5px 6px; }
+.root[data-layout="slim"] .gift { width: 24px; height: 24px; }
+.root[data-layout="slim"] .title { font-size: 12.5px; }
+
+.frame {
+  position: relative;
+  background: var(--rl-bg);
+  border: 2px solid rgba(139, 92, 246, 0.85);
+  border-radius: 14px;
+  padding: 18px 14px 12px;
+  box-shadow: 0 0 18px rgba(124, 58, 237, 0.45), inset 0 0 24px rgba(76, 29, 149, 0.35);
+}
+.root[data-layout="compacta"] .frame { padding: 14px 12px 10px; }
+
+.viewport {
+  position: relative;
+  overflow: visible;
+}
+.strip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  border-radius: 7px;
+  background: var(--rl-row);
+  color: var(--rl-text);
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.root[data-layout="slim"] .row { font-size: 13px; padding: 0 12px; }
+/* Platform marks (chat giveaway) sit before the name; only the name truncates. */
+.row, .highlight { gap: 8px; }
+.label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.highlight {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 22px;
+  border-radius: 9px;
+  border: 2px solid var(--rl-accent-light);
+  background: linear-gradient(90deg, #5b21b6, #7c3aed 50%, #5b21b6);
+  box-shadow: 0 0 22px rgba(139, 92, 246, 0.75);
+  color: #fff;
+  font-size: 21px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.highlight span { overflow: hidden; text-overflow: ellipsis; }
+.root[data-layout="slim"] .highlight { font-size: 15px; padding: 0 14px; left: -4px; right: -4px; }
+.root[data-layout="compacta"] .highlight { left: 0; right: 0; font-size: 24px; }
+
+/* Inward-pointing pointers on both sides of the highlight. */
+.arrowL, .arrowR {
+  position: absolute;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-top: 14px solid transparent;
+  border-bottom: 14px solid transparent;
+  filter: drop-shadow(0 0 4px rgba(167, 139, 250, 0.9));
+}
+.arrowL { left: -18px; transform: translateY(-50%); border-left: 16px solid #ece6ff; }
+.arrowR { right: -18px; transform: translateY(-50%); border-right: 16px solid #ece6ff; }
+.root[data-layout="slim"] .arrowL, .root[data-layout="slim"] .arrowR { border-top-width: 10px; border-bottom-width: 10px; }
+.root[data-layout="slim"] .arrowL { border-left-width: 11px; left: -13px; }
+.root[data-layout="slim"] .arrowR { border-right-width: 11px; right: -13px; }
+.root[data-layout="compacta"] .arrowL, .root[data-layout="compacta"] .arrowR { display: none; }
+
+.empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 16px;
+  color: #8b86a8;
+  font-size: 13px;
+}
+
+.footer {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 2px solid rgba(139, 92, 246, 0.8);
+  background: #17112f;
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.footer svg { color: #a78bfa; }

@@ -54,4 +54,6 @@ export interface ChatMessage {
   username: string;
   text: string;
   timestamp: number;
+  /** Twitch/Kick subscriber or founder, YouTube channel member. */
+  isSubscriber?: boolean;
 }

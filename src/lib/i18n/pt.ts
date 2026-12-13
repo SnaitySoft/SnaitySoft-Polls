@@ -131,7 +131,7 @@ export const pt = {
 
   "roulette.chat.palavraChave": "Palavra-chave",
   "roulette.chat.palavraChavePlaceholder": "Ex: !sorteio",
-  "roulette.chat.comoFunciona": "Abra as inscrições: quem digitar a palavra-chave no chat durante o tempo entra no sorteio. Quando o tempo acaba, o sorteio roda sozinho.",
+  "roulette.chat.comoFunciona": "Abra as inscrições: quem digitar a palavra-chave no chat da Twitch, do YouTube ou da Kick durante o tempo entra no sorteio. Quando o tempo acaba, o sorteio roda sozinho.",
   "roulette.chat.tempoInscricao": "Tempo de inscrição",
   "roulette.chat.minutos": "{n} min",
   "roulette.chat.personalizado": "Personalizado",
@@ -148,7 +148,7 @@ export const pt = {
   "roulette.chat.removerVencedorTitulo": "Remover vencedor(a) após sortear",
   "roulette.chat.removerVencedorDescricao": "Evita sortear a mesma pessoa duas vezes nessa sessão.",
   "roulette.chat.chanceUnicaTitulo": "Uma chance por conta",
-  "roulette.chat.chanceUnicaLigado": "Cada conta entra uma vez por plataforma, não importa quantas mensagens mande. Quem participa pela Twitch e pela Kick entra uma vez em cada.",
+  "roulette.chat.chanceUnicaLigado": "Cada conta entra uma vez por plataforma, não importa quantas mensagens mande. Quem participa pela Twitch, pelo YouTube e pela Kick entra uma vez em cada.",
   "roulette.chat.chanceUnicaDesligado": "Cada mensagem com a palavra-chave vale uma chance a mais, contada por conta em cada plataforma.",
   "roulette.chat.pesoInscritoTitulo": "Peso extra para inscritos",
   "roulette.chat.pesoInscritoDescricao": "Subs da Twitch e da Kick e membros do canal no YouTube ganham mais chances.",

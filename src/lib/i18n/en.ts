@@ -132,7 +132,7 @@ export const en: Record<TranslationKey, string> = {
 
   "roulette.chat.palavraChave": "Keyword",
   "roulette.chat.palavraChavePlaceholder": "E.g.: !giveaway",
-  "roulette.chat.comoFunciona": "Open entries: anyone who types the keyword in chat during the time joins the draw. When time runs out, the draw runs on its own.",
+  "roulette.chat.comoFunciona": "Open entries: anyone who types the keyword in the Twitch, YouTube or Kick chat during the time joins the draw. When time runs out, the draw runs on its own.",
   "roulette.chat.tempoInscricao": "Entry period",
   "roulette.chat.minutos": "{n} min",
   "roulette.chat.personalizado": "Custom",
@@ -149,7 +149,7 @@ export const en: Record<TranslationKey, string> = {
   "roulette.chat.removerVencedorTitulo": "Remove winner after spinning",
   "roulette.chat.removerVencedorDescricao": "Avoids drawing the same person twice this session.",
   "roulette.chat.chanceUnicaTitulo": "One chance per account",
-  "roulette.chat.chanceUnicaLigado": "Each account enters once per platform, no matter how many messages it sends. Someone joining from Twitch and Kick enters once on each.",
+  "roulette.chat.chanceUnicaLigado": "Each account enters once per platform, no matter how many messages it sends. Someone joining from Twitch, YouTube and Kick enters once on each.",
   "roulette.chat.chanceUnicaDesligado": "Every message with the keyword adds one more chance, counted per account on each platform.",
   "roulette.chat.pesoInscritoTitulo": "Extra weight for subscribers",
   "roulette.chat.pesoInscritoDescricao": "Twitch and Kick subs and YouTube channel members get more chances.",

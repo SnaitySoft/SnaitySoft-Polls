@@ -16,6 +16,12 @@ updated before tagging a release, or the workflow falls back to a generic messag
 - **Shuffle button** for list and chat giveaways. It mixes up the order shown in the app and in
   the overlay. It doesn't change anyone's chances.
 
+### Fixed
+
+- Long poll questions are no longer cut off with "…" in the overlay. They wrap over up to five
+  lines, with a slightly smaller font for long questions. In the app, long questions and options
+  wrap instead of running out of their box.
+
 ## [0.4.0] - 2026-12-13
 
 ### ✨ Highlights

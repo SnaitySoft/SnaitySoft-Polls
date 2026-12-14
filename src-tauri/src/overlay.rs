@@ -207,9 +207,14 @@ fn overlay_html(port: u16) -> String {
     padding: 3px 9px; border-radius: 999px; text-transform: uppercase;
     margin-bottom: 6px;
   }}
+  /* Wraps instead of cutting the question off with "…". The creator caps questions at 120
+     characters: at the smallest font step (see questionFontPx) that's 3–4 lines of normal text
+     and 5 in all caps, the widest case, so the 5-line clamp never cuts a real question.
+     overflow-wrap breaks long words with no spaces, too. */
   #question {{
-    color: #fff; font-size: 24px; font-weight: 800; line-height: 1.15;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: #fff; font-size: 24px; font-weight: 800; line-height: 1.2;
+    overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden;
   }}
   .badge-live {{
     display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
@@ -1052,6 +1057,13 @@ fn overlay_html(port: u16) -> String {
     if (!pollTimer.interval) pollTimer.interval = setInterval(tickPollTimer, 250);
   }}
 
+  // Long questions step the font down so they wrap onto fewer lines and the card doesn't grow
+  // too tall (questions go up to 120 characters).
+  function questionFontPx(q) {{
+    var n = q.length;
+    return n <= 40 ? 24 : n <= 80 ? 21 : 19;
+  }}
+
   function render(payload) {{
     var d = payload.data;
     if (!d || d.status === 'idle') {{
@@ -1066,7 +1078,9 @@ fn overlay_html(port: u16) -> String {
     var isEnded = d.status === 'ended';
     var winnerVotes = isEnded ? Math.max.apply(null, d.options.map(function(o){{ return o.votes; }})) : -1;
 
-    document.getElementById('question').textContent = d.question;
+    var questionEl = document.getElementById('question');
+    questionEl.textContent = d.question;
+    questionEl.style.fontSize = questionFontPx(d.question || '') + 'px';
 
     var platforms = ['twitch', 'youtube', 'kick'];
     var html = '';

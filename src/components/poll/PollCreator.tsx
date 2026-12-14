@@ -78,7 +78,7 @@ export function PollCreator({ prefill }: { prefill?: PollTemplate | null }) {
     return (
       <div className="bg-zinc-900 rounded-xl p-5 border border-zinc-700">
         <p className="text-zinc-400 text-sm mb-3">{t("pollCreator.pollEmAndamento")}</p>
-        <p className="text-white font-semibold text-lg mb-4">{poll.question}</p>
+        <p className="text-white font-semibold text-lg mb-4 [overflow-wrap:anywhere]">{poll.question}</p>
         <button
           onClick={endCurrentPoll}
           className="w-full py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-medium transition-colors"

@@ -62,7 +62,7 @@ export function PollResults() {
         )}
       </div>
 
-      <h3 className="text-white font-semibold text-base leading-snug">{displayPoll?.question}</h3>
+      <h3 className="text-white font-semibold text-base leading-snug [overflow-wrap:anywhere]">{displayPoll?.question}</h3>
 
       <div className="flex items-center gap-3 text-[11px] text-zinc-400">
         {VOTE_PLATFORMS.map((p) => (

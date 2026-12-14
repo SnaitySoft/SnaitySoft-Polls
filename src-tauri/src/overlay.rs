@@ -256,6 +256,23 @@ fn overlay_html(port: u16) -> String {
     background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #d4d4d8;
   }}
   .badge-status.active {{ background: rgba(99,102,241,0.18); border-color: rgba(99,102,241,0.4); color: #c7d2fe; }}
+  .footer-right {{ display: flex; align-items: center; gap: 8px; }}
+
+  /* Poll countdown — same thresholds and colors as the app's PollTimer.tsx
+     (green above 50% left, yellow above 20%, red below). */
+  #poll-timer {{ display: none; margin-top: 18px; }}
+  #poll-timer.visible {{ display: block; }}
+  .timer-track {{ background: rgba(255,255,255,0.07); border-radius: 999px; height: 5px; overflow: hidden; }}
+  #timer-bar {{ height: 100%; border-radius: 999px; background: #22c55e; transition: width 0.25s linear, background-color 0.4s ease; }}
+  #timer-badge {{
+    display: none; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+    background: rgba(34,197,94,0.14); border: 1px solid rgba(34,197,94,0.4); color: #86efac;
+  }}
+  #timer-badge.visible {{ display: inline-flex; }}
+  #timer-badge.warn {{ background: rgba(234,179,8,0.14); border-color: rgba(234,179,8,0.4); color: #fde047; }}
+  #timer-badge.danger {{ background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.45); color: #fca5a5; }}
 
   /* List draw ("Sorteio de lista" mockup) — same look as the dashboard's
      src/components/roulette/RouletteList.module.css; keep the two in step. */
@@ -457,12 +474,20 @@ fn overlay_html(port: u16) -> String {
 
   <div id="options"></div>
 
+  <div id="poll-timer"><div class="timer-track"><div id="timer-bar"></div></div></div>
+
   <div class="footer">
     <span class="votes">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span id="total"></span>
     </span>
-    <span id="status-badge" class="badge-status"></span>
+    <span class="footer-right">
+      <span id="timer-badge">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M10 2h4"/></svg>
+        <span id="timer-text"></span>
+      </span>
+      <span id="status-badge" class="badge-status"></span>
+    </span>
   </div>
 </div>
 
@@ -990,12 +1015,52 @@ fn overlay_html(port: u16) -> String {
     }}
   }});
 
+  // ---- Poll countdown. Runs off the poll's own endsAt: the app and OBS share this machine's
+  // clock, so there's nothing to sync — the overlay just ticks locally between broadcasts. ----
+  var pollTimer = {{ endsAt: 0, totalMs: 0, interval: 0 }};
+
+  function formatPollTime(ms) {{
+    var seconds = Math.ceil(ms / 1000);
+    var mins = Math.floor(seconds / 60);
+    var secs = seconds % 60;
+    return mins > 0 ? mins + ':' + (secs < 10 ? '0' : '') + secs : seconds + 's';
+  }}
+
+  function tickPollTimer() {{
+    var left = Math.max(0, pollTimer.endsAt - Date.now());
+    var pct = pollTimer.totalMs > 0 ? Math.min(100, left / pollTimer.totalMs * 100) : 0;
+    var level = pct > 50 ? '' : pct > 20 ? 'warn' : 'danger';
+    document.getElementById('timer-text').textContent = formatPollTime(left);
+    document.getElementById('timer-badge').className = 'visible' + (level ? ' ' + level : '');
+    var bar = document.getElementById('timer-bar');
+    bar.style.width = pct + '%';
+    bar.style.backgroundColor = level === 'danger' ? '#ef4444' : level === 'warn' ? '#eab308' : '#22c55e';
+  }}
+
+  function stopPollTimer() {{
+    if (pollTimer.interval) clearInterval(pollTimer.interval);
+    pollTimer.interval = 0;
+    document.getElementById('poll-timer').classList.remove('visible');
+    document.getElementById('timer-badge').className = '';
+  }}
+
+  function startPollTimer(endsAt, durationSec) {{
+    pollTimer.endsAt = endsAt;
+    pollTimer.totalMs = durationSec * 1000;
+    document.getElementById('poll-timer').classList.add('visible');
+    tickPollTimer();
+    if (!pollTimer.interval) pollTimer.interval = setInterval(tickPollTimer, 250);
+  }}
+
   function render(payload) {{
     var d = payload.data;
     if (!d || d.status === 'idle') {{
+      stopPollTimer();
       document.getElementById('poll').classList.remove('visible');
       return;
     }}
+    if (d.status === 'active' && d.endsAt > 0 && d.durationSec > 0) startPollTimer(d.endsAt, d.durationSec);
+    else stopPollTimer();
 
     var total = d.options.reduce(function(s, o) {{ return s + o.votes; }}, 0);
     var isEnded = d.status === 'ended';

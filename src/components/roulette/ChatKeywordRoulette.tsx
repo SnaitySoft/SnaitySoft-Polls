@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Users, Play, RotateCcw, EyeOff, Timer, X, Square, Star } from "lucide-react";
+import { Users, Play, RotateCcw, EyeOff, Timer, X, Square, Star, Shuffle } from "lucide-react";
 import { usePollStore } from "@/store/usePollStore";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { Toggle } from "@/components/ui/Toggle";
@@ -16,6 +16,7 @@ import {
   applyChatWeights,
   SUBSCRIBER_MULTIPLIER_OPTIONS,
   pickWeightedWinner,
+  shuffleEntries,
   RouletteEntry,
   ListLayoutKey,
   ENTRY_MINUTE_OPTIONS,
@@ -265,6 +266,30 @@ export function ChatKeywordRoulette({
     }
   }
 
+  // Mixes up the participant order (the list here and the overlay's reel). The map is rebuilt in
+  // the new order too, since it's what later chat messages update: the existing participants keep
+  // their shuffled spots and newcomers are appended after them.
+  function shuffleParticipants() {
+    if (spinning || participants.length < 2) return;
+    const shuffled = shuffleEntries(participants);
+    byUserRef.current = new Map(shuffled.map((e) => [e.id, e]));
+    setParticipants(shuffled);
+    if (phase !== "closed") return; // while open, the preview effect re-broadcasts the new order
+    // After a draw, put the shuffled list back on screen in place of the last result. The
+    // overlay is updated here, since the preview effect only runs while entries are open.
+    setWinner(null);
+    const nextEligible = applyChatWeights(shuffled, { onePerPerson, subscriberMultiplier }).filter(
+      (e) => !removedIds.includes(e.id)
+    );
+    if (active && sendToOverlay && nextEligible.length > 0) {
+      broadcastRoulettePreview(overlayTitle, nextEligible, {
+        ...overlayOptions(),
+        footerText: countText(nextEligible.length),
+        emptyText: "",
+      });
+    }
+  }
+
   function savePreset(name: string) {
     usePollStore.getState().saveGiveawayPreset({
       mode: "chat",
@@ -486,8 +511,24 @@ export function ChatKeywordRoulette({
         </div>
       </div>
 
+      {phase !== "idle" && weighted.length > 1 && (
+        <div className="flex justify-end border-t border-zinc-800 pt-3 -mb-2">
+          <button
+            onClick={shuffleParticipants}
+            disabled={spinning}
+            title={t("roulette.embaralharTitle")}
+            className="flex items-center gap-1 text-indigo-400 hover:text-indigo-300 disabled:opacity-40 disabled:cursor-not-allowed text-xs transition-colors"
+          >
+            <Shuffle size={12} />
+            {t("roulette.embaralhar")}
+          </button>
+        </div>
+      )}
+
       {phase !== "idle" && weighted.length > 0 && (
-        <div className="max-h-40 overflow-y-auto space-y-1.5 border-t border-zinc-800 pt-3">
+        <div
+          className={`max-h-40 overflow-y-auto space-y-1.5 ${weighted.length > 1 ? "" : "border-t border-zinc-800 pt-3"}`}
+        >
           {weighted.map((e) => (
             <div key={e.id} className="flex items-center justify-between gap-2 text-sm">
               <span className="flex items-center gap-1.5 min-w-0">

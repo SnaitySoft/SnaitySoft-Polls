@@ -102,6 +102,8 @@ export const pt = {
   "roulette.historico.itemSingular": "item",
   "roulette.historico.itemPlural": "itens",
   "roulette.resetarSorteio": "Resetar sorteio",
+  "roulette.embaralhar": "Embaralhar",
+  "roulette.embaralharTitle": "Mistura a ordem da lista. O sorteio já é aleatório, isso só muda a ordem que aparece na roleta.",
   "roulette.limparOverlay": "Limpar overlay",
   "roulette.limparOverlayTitle": "Esconder o sorteio do overlay (OBS)",
   "roulette.overlayUrlLabel": "URL do overlay do sorteio — cole como Browser Source separado no OBS",

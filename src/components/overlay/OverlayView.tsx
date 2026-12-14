@@ -37,7 +37,7 @@ export function OverlayView({ data, transparent = false }: OverlayViewProps) {
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-white font-bold text-base leading-snug">{data.question}</p>
+        <p className="min-w-0 text-white font-bold text-base leading-snug [overflow-wrap:anywhere]">{data.question}</p>
         {isEnded && (
           <span className="shrink-0 text-xs bg-zinc-700 text-zinc-300 px-2 py-0.5 rounded-full">
             Encerrada
@@ -61,12 +61,12 @@ export function OverlayView({ data, transparent = false }: OverlayViewProps) {
 
           return (
             <div key={opt.id}>
-              <div className="flex justify-between text-sm mb-1">
-                <span className={`font-medium ${isWin ? "text-indigo-300" : "text-zinc-300"}`}>
+              <div className="flex justify-between gap-2 text-sm mb-1">
+                <span className={`font-medium min-w-0 [overflow-wrap:anywhere] ${isWin ? "text-indigo-300" : "text-zinc-300"}`}>
                   {i + 1}. {opt.label}
                   {isWin && isEnded && " 🏆"}
                 </span>
-                <span className="text-zinc-400 tabular-nums">
+                <span className="text-zinc-400 tabular-nums shrink-0">
                   {opt.votes} ({pct}%)
                 </span>
               </div>

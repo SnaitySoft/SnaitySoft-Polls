@@ -196,6 +196,17 @@ export function buildEntriesFromList(items: string[]): RouletteEntry[] {
   return entries;
 }
 
+// Fisher–Yates on a copy. Only changes the order the list/reel shows — the winner is picked by
+// pickWeightedWinner either way, so shuffling never changes anyone's odds.
+export function shuffleEntries<T>(items: readonly T[], rng: () => number = Math.random): T[] {
+  const out = items.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 export function pickWeightedWinner(entries: RouletteEntry[], rng: () => number = Math.random): RouletteEntry {
   const total = entries.reduce((sum, e) => sum + e.weight, 0);
   let roll = rng() * total;

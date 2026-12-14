@@ -62,8 +62,8 @@ and Linux builds are published automatically for every version.
 
 - **Multi-platform chat voting** — Twitch, YouTube, and Kick simultaneously. Viewers vote by
   number (`1`, `2`, ...), letter (`a`, `b`, ...), or the option's own text.
-- **OBS overlay** — a browser-source URL (`http://localhost:9898`) that shows the live poll and
-  updates in real time over WebSocket, no manual refreshing.
+- **OBS overlay** — a browser-source URL (`http://localhost:9898`) that shows the live poll with
+  a countdown and updates in real time over WebSocket, no manual refreshing.
 - **Unique votes** — optional per-poll toggle to count at most one vote per viewer per platform.
 - **Templates & history** — save a poll to relaunch later, and every ended poll is kept with its
   final result.

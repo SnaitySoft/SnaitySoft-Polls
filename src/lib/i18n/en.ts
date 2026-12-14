@@ -103,6 +103,8 @@ export const en: Record<TranslationKey, string> = {
   "roulette.historico.itemSingular": "item",
   "roulette.historico.itemPlural": "items",
   "roulette.resetarSorteio": "Reset draw",
+  "roulette.embaralhar": "Shuffle",
+  "roulette.embaralharTitle": "Mixes up the order of the list. The draw is random anyway; this only changes the order shown on the reel.",
   "roulette.limparOverlay": "Clear overlay",
   "roulette.limparOverlayTitle": "Hide the giveaway from the overlay (OBS)",
   "roulette.overlayUrlLabel": "Giveaway overlay URL — paste it as a separate Browser Source in OBS",

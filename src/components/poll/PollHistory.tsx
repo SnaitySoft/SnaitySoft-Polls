@@ -69,7 +69,7 @@ function HistoryEntryCard({
         </button>
       </div>
 
-      <p className="text-xs mt-2">
+      <p className="text-xs mt-2 [overflow-wrap:anywhere]">
         {winners.length > 0 ? (
           <>
             <span className="text-zinc-500">

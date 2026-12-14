@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Gamepad2, Play, RotateCcw, EyeOff } from "lucide-react";
+import { Gamepad2, Play, RotateCcw, EyeOff, Shuffle } from "lucide-react";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { Toggle } from "@/components/ui/Toggle";
 import { announceInChat } from "@/lib/chat/announcer";
@@ -14,6 +14,7 @@ import {
   newSpinId,
   buildEntriesFromList,
   pickWeightedWinner,
+  shuffleEntries,
   RouletteEntry,
   ListLayoutKey,
 } from "@/lib/roulette/engine";
@@ -132,6 +133,16 @@ export function GameListRoulette({
     }
   }
 
+  // Reorders the lines in the textarea itself, so the new order is what both the preview and the
+  // overlay show (the preview effect re-broadcasts it). Entry ids come from the label, so items
+  // already removed by "remover item sorteado" stay removed.
+  function handleShuffle() {
+    if (spinning) return;
+    const lines = text.split("\n").filter((line) => line.trim());
+    setText(shuffleEntries(lines).join("\n"));
+    setWinner(null);
+  }
+
   function savePreset(name: string) {
     usePollStore.getState().saveGiveawayPreset({
       mode: "lista",
@@ -190,7 +201,18 @@ export function GameListRoulette({
       <div>
         <div className="flex items-center justify-between mb-1">
           <label className="text-zinc-400 text-xs uppercase tracking-wide">{t("roulette.lista.itensLabel")}</label>
-          <span className="text-zinc-600 text-xs tabular-nums">{allEntries.length}</span>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleShuffle}
+              disabled={spinning || allEntries.length < 2}
+              title={t("roulette.embaralharTitle")}
+              className="flex items-center gap-1 text-indigo-400 hover:text-indigo-300 disabled:opacity-40 disabled:cursor-not-allowed text-xs transition-colors"
+            >
+              <Shuffle size={12} />
+              {t("roulette.embaralhar")}
+            </button>
+            <span className="text-zinc-600 text-xs tabular-nums">{allEntries.length}</span>
+          </div>
         </div>
         <textarea
           value={text}

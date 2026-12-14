@@ -66,7 +66,7 @@ Windows, macOS e Linux são publicados automaticamente a cada versão.
 - **Votação multiplataforma pelo chat** — Twitch, YouTube e Kick ao mesmo tempo. O espectador
   vota pelo número (`1`, `2`, ...), pela letra (`a`, `b`, ...) ou pelo próprio texto da opção.
 - **Overlay para OBS** — uma URL de browser-source (`http://localhost:9898`) que mostra a poll
-  ao vivo e atualiza em tempo real via WebSocket, sem precisar dar refresh manualmente.
+  ao vivo com o tempo restante e atualiza em tempo real via WebSocket, sem precisar dar refresh manualmente.
 - **Votos únicos** — opção por poll pra contar no máximo um voto por espectador por plataforma.
 - **Modelos e histórico** — salve uma poll pra relançar depois, e toda poll encerrada fica
   guardada com o resultado final.

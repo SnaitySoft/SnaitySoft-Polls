@@ -7,6 +7,15 @@ The `## [x.y.z]` heading text below this line is what `.github/workflows/release
 extracts as the GitHub release body when you push a matching `vx.y.z` tag — keep it
 updated before tagging a release, or the workflow falls back to a generic message.
 
+## [0.4.1] - 2026-12-14
+
+### Added
+
+- **Poll timer in the overlay.** The poll overlay now shows the time left and a countdown bar
+  that turns yellow, then red, as time runs out.
+- **Shuffle button** for list and chat giveaways. It mixes up the order shown in the app and in
+  the overlay. It doesn't change anyone's chances.
+
 ## [0.4.0] - 2026-12-13
 
 ### ✨ Highlights
